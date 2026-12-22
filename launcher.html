@@ -1,0 +1,2825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="aurora">
+<title>Second Life — Patcher &amp; Update Installer</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: dark;
+
+  /* Aurora surface & text tokens */
+  --background: #0c1214;
+  --surface-container-low: #111a1e;
+  --surface-container: #152024;
+  --surface-container-high: #1c2a30;
+
+  --on-surface: #edf3f5;
+  --on-surface-variant: #94a8b0;
+
+  --outline: #38515c;
+  --outline-variant: #213138;
+
+  --primary: #63c7d6;
+  --on-primary: #081214;
+  --primary-container: #163840;
+  --on-primary-container: #c7f0f7;
+  --secondary: #5d7882;
+  --tertiary: #87d69b;
+  --error: #f27474;
+  --on-error: #1a0606;
+
+  --data-1: #63c7d6;
+  --data-2: #87d69b;
+  --data-3: #e8b954;
+  --data-4: #f08c70;
+  --data-context: #415861;
+
+  --font-headline: 'Instrument Sans', sans-serif;
+  --font-body: 'Plus Jakarta Sans', sans-serif;
+  --font-label: 'Geist Mono', monospace;
+
+  --rounded: 0.5rem;
+  --rounded-lg: 0.75rem;
+  --rounded-full: 9999px;
+
+  --hairline: 1px solid var(--outline-variant);
+  --hairline-strong: 1px solid var(--outline);
+  --panel-gradient: linear-gradient(180deg, #162226 0%, #111a1e 100%);
+  --heading-tracking: -0.025em;
+  --label-tracking: 0.06em;
+  --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+  --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+  --amber-tint: color-mix(in srgb, var(--warning) 14%, transparent);
+  --error-tint: color-mix(in srgb, var(--error) 14%, transparent);
+
+  /* Shared semantic & focus tokens */
+  --positive: var(--tertiary);
+  --warning: #e8b954;
+  --focus: var(--primary);
+
+  /* Focused Tool type scale */
+  --display-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+  --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+  --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+  --label-size: 0.75rem;
+
+  /* Spacing scale (4pt base) */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+  --space-3xl: 6rem;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+}
+
+/* Base reset */
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  overflow-x: clip;
+  margin: 0;
+  padding: 0;
+  background: var(--background);
+  color: var(--on-surface);
+  font-family: var(--font-body);
+  font-size: var(--body-size);
+  line-height: 1.5;
+}
+header { position: static !important; }
+
+.page-grid {
+  display: grid;
+  gap: var(--space-lg);
+  padding: var(--space-lg);
+  max-width: 1280px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+.page-grid * { min-width: 0; }
+
+/* Focus accessibility */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Header */
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-md);
+  padding-bottom: var(--space-md);
+  border-bottom: var(--hairline);
+}
+.app-title {
+  margin: 0;
+  font-family: var(--font-headline);
+  font-size: var(--display-size);
+  font-weight: 600;
+  letter-spacing: var(--heading-tracking);
+  line-height: 1.1;
+  color: var(--on-surface);
+}
+.app-subtitle {
+  margin: var(--space-xs) 0 0 0;
+  color: var(--on-surface-variant);
+  font-size: var(--body-size);
+  max-width: 65ch;
+}
+.header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+/* Summary metric strip */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+.metric-tile {
+  background: var(--panel-gradient);
+  border: var(--hairline);
+  border-radius: var(--rounded-lg);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.data-label {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 500;
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+.metric-value {
+  font-family: var(--font-headline);
+  font-size: var(--headline-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--heading-tracking);
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.metric-sub {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--on-surface-variant);
+}
+.metric-sub.is-good { color: var(--tertiary); }
+.metric-sub.is-warn { color: var(--warning); }
+.metric-sub.is-bad { color: var(--error); }
+
+/* Asymmetric 2-column workspace */
+.workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+/* Panels */
+.panel {
+  background: var(--panel-gradient);
+  border: var(--hairline);
+  border-radius: var(--rounded-lg);
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  padding-bottom: var(--space-sm);
+  border-bottom: var(--hairline);
+}
+.panel-title {
+  margin: 0;
+  font-family: var(--font-headline);
+  font-size: var(--subhead-size);
+  font-weight: 600;
+  letter-spacing: var(--heading-tracking);
+  color: var(--on-surface);
+}
+.panel-desc {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--on-surface-variant);
+}
+
+/* Dropzone & file well */
+.dropzone {
+  background: var(--background);
+  border: 1px dashed var(--outline);
+  border-radius: var(--rounded);
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+  cursor: pointer;
+}
+.dropzone:hover, .dropzone.is-dragover {
+  border-color: var(--primary);
+  background: var(--cyan-tint);
+}
+.dropzone-title {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  color: var(--on-surface);
+}
+.dropzone-hint {
+  font-size: 0.8125rem;
+  color: var(--on-surface-variant);
+}
+
+/* Form controls */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+label.field-label {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 500;
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+textarea.well-code, input[type="text"].well-input {
+  width: 100%;
+  background: var(--background);
+  color: var(--on-surface);
+  border: var(--hairline);
+  border-radius: var(--rounded);
+  padding: var(--space-sm) var(--space-md);
+  font-family: var(--font-label);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  transition: border-color var(--dur-micro) var(--ease-out);
+}
+textarea.well-code {
+  min-height: 170px;
+  resize: vertical;
+}
+textarea.well-code:focus, input[type="text"].well-input:focus {
+  border-color: var(--primary);
+}
+.hidden-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Buttons */
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}
+button, .btn-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--rounded);
+  font-family: var(--font-headline);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: var(--hairline-strong);
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+button:hover:not(:disabled), .btn-label:hover {
+  border-color: var(--primary);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+button:active:not(:disabled), .btn-label:active {
+  transform: translateY(1px);
+}
+button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+button.btn-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+button.btn-primary:hover:not(:disabled) {
+  background: var(--on-primary-container);
+  color: var(--on-primary);
+  border-color: var(--on-primary-container);
+}
+button.btn-ghost {
+  background: transparent;
+  border: var(--hairline);
+  color: var(--on-surface-variant);
+}
+button.btn-ghost:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--on-surface);
+  background: var(--surface-container-high);
+}
+button.btn-compact {
+  min-height: 36px;
+  padding: var(--space-xs) var(--space-sm);
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+}
+button.btn-compact.is-active {
+  background: var(--cyan-tint);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* Status chips */
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  border-radius: var(--rounded);
+  padding: var(--space-xs) var(--space-sm);
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.chip-ready {
+  background: var(--cyan-tint);
+  color: var(--primary);
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+}
+.chip-applied {
+  background: var(--sage-tint);
+  color: var(--tertiary);
+  border: 1px solid color-mix(in srgb, var(--tertiary) 35%, transparent);
+}
+.chip-warn {
+  background: var(--amber-tint);
+  color: var(--warning);
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+}
+.chip-error {
+  background: var(--error-tint);
+  color: var(--error);
+  border: 1px solid color-mix(in srgb, var(--error) 35%, transparent);
+}
+.chip-neutral {
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  border: var(--hairline);
+}
+
+/* Inline message banner */
+.notice-bar {
+  border-radius: var(--rounded);
+  padding: var(--space-sm) var(--space-md);
+  font-size: 0.875rem;
+  border: var(--hairline);
+  background: var(--background);
+  color: var(--on-surface-variant);
+}
+.notice-bar.is-good {
+  background: var(--sage-tint);
+  border-color: color-mix(in srgb, var(--tertiary) 40%, transparent);
+  color: var(--on-surface);
+}
+.notice-bar.is-warn {
+  background: var(--amber-tint);
+  border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+  color: var(--on-surface);
+}
+.notice-bar.is-error {
+  background: var(--error-tint);
+  border-color: color-mix(in srgb, var(--error) 45%, transparent);
+  color: var(--on-surface);
+}
+
+/* Preset feature highlights */
+.feature-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+.feature-item {
+  background: var(--background);
+  border: var(--hairline);
+  border-radius: var(--rounded);
+  padding: var(--space-sm) var(--space-md);
+}
+.feature-item-title {
+  font-family: var(--font-headline);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--on-surface);
+}
+.feature-item-desc {
+  font-size: 0.78rem;
+  color: var(--on-surface-variant);
+  margin-top: var(--space-xs);
+}
+
+/* Step preview list */
+.step-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.step-card {
+  background: var(--background);
+  border: var(--hairline);
+  border-radius: var(--rounded);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  transition: border-color var(--dur-micro) var(--ease-out);
+}
+.step-card.is-ready { border-left: 3px solid var(--primary); }
+.step-card.is-applied { border-left: 3px solid var(--tertiary); }
+.step-card.is-error { border-left: 3px solid var(--error); }
+.step-card.is-disabled { opacity: 0.6; }
+
+.step-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+.step-check-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  flex: 1;
+}
+.step-checkbox {
+  width: 18px;
+  height: 18px;
+  margin-top: var(--space-xs);
+  accent-color: var(--primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.step-title {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: var(--on-surface);
+}
+.step-desc {
+  font-size: 0.8125rem;
+  color: var(--on-surface-variant);
+  margin-top: var(--space-xs);
+}
+.step-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  align-items: center;
+}
+
+details.code-disclosure summary {
+  cursor: pointer;
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--primary);
+  user-select: none;
+  padding: var(--space-xs) 0;
+}
+details.code-disclosure summary:hover {
+  text-decoration: underline;
+}
+.code-diff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+.code-box {
+  background: var(--surface-container-low);
+  border: var(--hairline);
+  border-radius: var(--rounded);
+  padding: var(--space-sm);
+  font-family: var(--font-label);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--on-surface-variant);
+  overflow-x: auto;
+  max-height: 180px;
+  white-space: pre;
+}
+
+/* Validation diagnostics table */
+.diag-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.diag-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  background: var(--background);
+  border: var(--hairline);
+  border-radius: var(--rounded);
+  padding: var(--space-sm) var(--space-md);
+  font-size: 0.875rem;
+}
+.diag-name {
+  font-family: var(--font-headline);
+  font-weight: 500;
+  color: var(--on-surface);
+}
+.diag-detail {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--on-surface-variant);
+}
+
+.empty-state {
+  background: var(--background);
+  border: var(--hairline);
+  border-radius: var(--rounded);
+  padding: var(--space-xl) var(--space-lg);
+  text-align: left;
+  color: var(--on-surface-variant);
+}
+.empty-state-title {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  color: var(--on-surface);
+  margin-bottom: var(--space-xs);
+}
+
+.is-hidden { display: none !important; }
+
+/* Container queries for compact card internals */
+.card-wrapper { container-type: inline-size; }
+@container (max-width: 480px) {
+  .feature-list { grid-template-columns: 1fr; }
+  .code-diff-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 960px) {
+  .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .page-grid { padding: var(--space-sm); gap: var(--space-md); }
+  .metrics-grid { grid-template-columns: 1fr; }
+  .panel { padding: var(--space-md); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+<div class="page-grid">
+
+  <!-- Header -->
+  <header class="app-header">
+    <div>
+      <h1 class="app-title">Second Life Patcher &amp; Update Installer</h1>
+      <p class="app-subtitle">
+        Current base build: <strong>v5.5</strong> (future updates restart at <strong>v1.0</strong>). Load your local <code>index.html</code> file, inspect anchor matches against a JSON patch manifest, validate the patched <code>&lt;script&gt;</code> block syntax, and export or install a clean, runnable build.
+      </p>
+    </div>
+    <div class="header-meta">
+      <button type="button" class="btn-ghost btn-compact" onclick="resetWorkspace(this)">Reset Workspace</button>
+    </div>
+  </header>
+
+  <!-- Summary Metrics Strip -->
+  <section class="metrics-grid" aria-label="Patcher status overview">
+    <div class="metric-tile">
+      <span class="data-label">Target HTML File</span>
+      <span class="metric-value" id="metricFileName">No file loaded</span>
+      <span class="metric-sub" id="metricFileMeta">Load local index.html</span>
+    </div>
+    <div class="metric-tile">
+      <span class="data-label">Active Manifest</span>
+      <span class="metric-value" id="metricManifestName">None selected</span>
+      <span class="metric-sub" id="metricManifestMeta">Upload or paste JSON manifest (v1.0+)</span>
+    </div>
+    <div class="metric-tile">
+      <span class="data-label">Anchor Preview</span>
+      <span class="metric-value" id="metricMatchCount">0 / 0</span>
+      <span class="metric-sub" id="metricMatchMeta">Load file &amp; manifest to match</span>
+    </div>
+    <div class="metric-tile">
+      <span class="data-label">JS Syntax Gate</span>
+      <span class="metric-value" id="metricSyntaxStatus">Pending</span>
+      <span class="metric-sub" id="metricSyntaxMeta">Runs before file export</span>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="workspace-grid">
+
+    <!-- LEFT COLUMN: Target File & JSON Manifest -->
+    <div class="stack">
+
+      <!-- 0. Desktop Launcher -->
+
+      <!-- 0. Desktop Launcher & Auto-Updater -->
+      <section class="panel card-wrapper" aria-labelledby="headingLauncher" style="border-color: var(--tertiary);">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title" id="headingLauncher">Desktop Launcher &amp; Auto-Updater</h2>
+            <p class="panel-desc">Launch your installed game, check a remote <code>version.json</code> manifest, or install a patched HTML build directly to disk.</p>
+          </div>
+          <span class="status-chip chip-cyan" id="desktopEnvChip">Checking Environment...</span>
+        </div>
+
+        <div class="btn-row" style="margin-bottom: var(--space-sm); align-items: center;">
+          <button type="button" class="btn-primary" id="launchGameBtn" onclick="launchInstalledGame()">Launch Game</button>
+          <span class="data-label" id="installedVerLabel">Installed Version: checking...</span>
+        </div>
+
+        <div class="field" style="margin-bottom: var(--space-sm);">
+          <label class="field-label" for="remoteManifestUrlInput">Remote Update Manifest URL (<code>version.json</code>)</label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <input type="text" id="remoteManifestUrlInput" class="well-input" style="flex:1; min-width:220px;" placeholder="https://your-host.example.com/version.json">
+            <button type="button" id="checkUpdatesBtn" onclick="runRemoteUpdateCheck()">Check for Updates</button>
+          </div>
+        </div>
+        <div id="updaterNotice" class="notice-bar is-hidden"></div>
+      </section>
+      <!-- 1. Target HTML Loader -->
+      <section class="panel card-wrapper" aria-labelledby="headingSource">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title" id="headingSource">1. Target Game File (second-life.html)</h2>
+            <p class="panel-desc">Select your local <code>index.html</code> file from disk or drag and drop it below to preview and apply future updates.</p>
+          </div>
+          <span class="status-chip chip-neutral" id="sourceHealthChip">Empty</span>
+        </div>
+
+        <label for="htmlFileInput" class="dropzone" id="htmlDropzone">
+          <span class="dropzone-title">Drop index.html (or second-life.html) here or click to browse</span>
+          <span class="dropzone-hint">Runs 100% locally in your browser. Nothing is uploaded to any server.</span>
+        </label>
+        <input type="file" id="htmlFileInput" class="hidden-file-input" accept=".html,.htm,text/html" onchange="handleHtmlFileSelect(this)">
+
+        <div class="btn-row">
+          <button type="button" class="btn-ghost" onclick="togglePasteHtml()">Paste / Edit Raw HTML</button>
+        </div>
+
+        <div id="pasteHtmlWrap" class="field is-hidden">
+          <label class="field-label" for="rawHtmlInput">Source HTML Buffer</label>
+          <textarea id="rawHtmlInput" class="well-code" oninput="handleRawHtmlEdit()" spellcheck="false"></textarea>
+        </div>
+
+        <div id="sourceNotice" class="notice-bar is-hidden"></div>
+      </section>
+
+      <!-- 2. Patch Manifest Loader & Preset -->
+      <section class="panel card-wrapper" aria-labelledby="headingManifest">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title" id="headingManifest">2. Update Patch Manifest (JSON)</h2>
+            <p class="panel-desc">Upload or paste a modular JSON patch manifest for future updates (versioning restarts at v1.0 on top of v5.5).</p>
+          </div>
+          <span class="status-chip chip-neutral" id="manifestStatusChip">Not loaded</span>
+        </div>
+
+        <div class="btn-row">
+          <label for="jsonFileInput" class="btn-label">Upload .json Manifest</label>
+          <input type="file" id="jsonFileInput" class="hidden-file-input" accept=".json,application/json" onchange="handleJsonFileSelect(this)">
+          <button type="button" class="btn-ghost" onclick="toggleJsonEditor()">Edit JSON</button>
+          <button type="button" class="btn-ghost" onclick="downloadManifestJson()">Export JSON</button>
+        </div>
+
+        <div id="jsonEditorWrap" class="field is-hidden">
+          <label class="field-label" for="manifestJsonInput">JSON Manifest Definition</label>
+          <textarea id="manifestJsonInput" class="well-code" oninput="handleJsonEdit()" spellcheck="false"></textarea>
+        </div>
+
+        <div id="manifestNotice" class="notice-bar is-hidden"></div>
+      </section>
+
+    </div>
+
+    <!-- RIGHT COLUMN: Step Preview, JS Syntax Check & Download -->
+    <div class="stack">
+
+      <!-- 3. Step-by-Step Patch Preview -->
+      <section class="panel card-wrapper" aria-labelledby="headingPreview">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title" id="headingPreview">3. Patch Step Preview &amp; Anchor Matching</h2>
+            <p class="panel-desc">Each step checks whether its target anchor matches uniquely or is already present in your file.</p>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn-compact is-active" id="filterAllBtn" onclick="setStepFilter('all')">All</button>
+            <button type="button" class="btn-compact" id="filterReadyBtn" onclick="setStepFilter('ready')">Ready</button>
+            <button type="button" class="btn-compact" id="filterAppliedBtn" onclick="setStepFilter('applied')">Applied</button>
+            <button type="button" class="btn-compact" id="filterIssueBtn" onclick="setStepFilter('issue')">Issues</button>
+          </div>
+        </div>
+
+        <div class="btn-row" id="stepBulkBar">
+          <button type="button" class="btn-ghost btn-compact" onclick="toggleAllReadySteps(true)">Select All Ready</button>
+          <button type="button" class="btn-ghost btn-compact" onclick="toggleAllReadySteps(false)">Deselect All</button>
+        </div>
+
+        <div id="stepPreviewContainer" class="step-list">
+          <div class="empty-state">
+            <div class="empty-state-title">Waiting for target HTML and patch manifest</div>
+            <div>Load your local <code>index.html</code> on the left and upload or paste a JSON patch manifest (v1.0+) to preview every anchor match.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Syntax Validation & Export -->
+      <section class="panel card-wrapper" aria-labelledby="headingExport">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title" id="headingExport">4. Script Syntax Check &amp; Patched Download</h2>
+            <p class="panel-desc">Applies selected steps in memory and parses the resulting <code>&lt;script&gt;</code> block before allowing download.</p>
+          </div>
+          <span class="status-chip chip-neutral" id="exportGateChip">Awaiting Input</span>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="outputFileNameInput">Output Filename</label>
+          <input type="text" id="outputFileNameInput" class="well-input" value="second-life-patched.html" oninput="persistCurrentState()">
+        </div>
+
+        <div id="validationDiags" class="diag-list">
+          <div class="diag-row">
+            <span class="diag-name">JavaScript Parser Check</span>
+            <span class="diag-detail">Waiting for source HTML &amp; manifest</span>
+          </div>
+        </div>
+
+        <div id="exportNotice" class="notice-bar is-hidden"></div>
+
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="downloadBtn" onclick="downloadPatchedHtml()" disabled>Download Patched HTML</button>
+          <button type="button" id="installDesktopBtn" onclick="installPatchedToDesktop()" disabled>Install to Desktop &amp; Launch</button>
+          <button type="button" id="revalidateBtn" onclick="runPatchAndValidate()" disabled>Re-run Validation</button>
+          <button type="button" class="btn-ghost" id="copyPatchedBtn" onclick="copyPatchedHtml()" disabled>Copy Patched HTML</button>
+        </div>
+
+        <details class="code-disclosure" id="patchedSourceDetails">
+          <summary>Inspect patched HTML output buffer</summary>
+          <div class="field" style="margin-top: var(--space-sm);">
+            <label class="field-label" for="patchedPreviewArea">Patched Output Preview (Read-Only)</label>
+            <textarea id="patchedPreviewArea" class="well-code" readonly></textarea>
+          </div>
+        </details>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<api-shim></api-shim>
+<script>
+// ============================================================================
+// BUILT-IN V1.1 PATCH MANIFEST FOR SECOND LIFE
+// ============================================================================
+const V11_MANIFEST = {
+  manifestVersion: `1.0`,
+  id: `second-life-v1.1`,
+  name: `Second Life v1.1 — Library, Interviews & Dark Web`,
+  targetVersion: `1.0 -> 1.1`,
+  description: `Adds the Public Library research venue, skill-based job interviews with noInterview flags, illicit gating via hasIllicitAccess(), and the Dark Web smartphone app with Heat & sting risk.`,
+  steps: [
+    {
+      id: `v11_css_styles`,
+      title: `Add v1.1 UI styles (Library, Interviews, Dark Web Phone)`,
+      category: `css`,
+      op: `insertBefore`,
+      target: `</style>`,
+      checkApplied: [`.venue-badge`, `.darkweb-box`],
+      description: `Appends clean styling rules for interview status pills, library research cards, and the smartphone/Dark Web interface.`,
+      content: `.venue-badge {
+  display: inline-block; padding: 2px 6px; font-size: 10px; font-weight: bold;
+  border: 1px solid var(--border); background: var(--panel-alt); color: var(--muted); margin-left: 6px;
+}
+.interview-pill {
+  display: inline-block; padding: 1px 6px; font-size: 10px; margin-top: 4px;
+  border: 1px solid var(--border); background: #0d1014; color: var(--accent);
+}
+.interview-pill.passed { border-color: var(--green); color: var(--green); }
+.interview-pill.free { border-color: var(--blue); color: var(--blue); }
+.darkweb-box {
+  background: #0b0e12; border: 2px solid var(--red); padding: 12px; margin-top: 10px;
+}
+.darkweb-warn {
+  font-size: 11px; color: var(--red); margin-bottom: 8px; border-bottom: 1px dashed var(--border); padding-bottom: 6px;
+}
+.phone-screen {
+  background: #101419; border: 2px solid var(--border); padding: 12px;
+}
+`
+    },
+    {
+      id: `v11_html_tabs`,
+      title: `Add Public Library & Smartphone navigation tabs`,
+      category: `html`,
+      op: `insertAfter`,
+      target: `<button class="tab-btn" onclick="switchTab('tabTravel', this)">TRAVEL &amp; CRIME</button>`,
+      checkApplied: [`switchTab('tabLibrary', this)`, `switchTab('tabPhone', this)`],
+      description: `Inserts the PUBLIC LIBRARY and SMARTPHONE buttons into the main action tab bar.`,
+      content: `
+<button class="tab-btn" onclick="switchTab('tabLibrary', this)">PUBLIC LIBRARY</button>
+<button class="tab-btn" onclick="switchTab('tabPhone', this)">SMARTPHONE</button>`
+    },
+    {
+      id: `v11_html_interview_banner`,
+      title: `Add interview readiness banner to Work & Training tab`,
+      category: `html`,
+      op: `insertBefore`,
+      target: `<div id="jobList" class="grid-2"></div>`,
+      checkApplied: [`id="interviewNote"`],
+      description: `Displays how noInterview entry jobs and skilled interview-gated careers work right above the job grid.`,
+      content: `<div id="interviewNote" style="font-size:11px; color:var(--muted); margin-bottom:8px; padding:6px 8px; background:#0d1014; border:1px solid var(--border);">
+  Entry-level jobs (noInterview) start immediately. Skilled trades require passing a brief interview using your Classes or Public Library research.
+</div>
+`
+    },
+    {
+      id: `v11_html_venues`,
+      title: `Add Public Library & Smartphone Dark Web tab panels`,
+      category: `html`,
+      op: `insertAfter`,
+      target: `<button onclick="doAction('doctor')">Clinic / Patch Injuries (-$250, +Health, 3h)</button>\n</div>\n</div>`,
+      checkApplied: [`id="tabLibrary"`, `id="tabPhone"`],
+      description: `Injects the Public Library research venue panel and the Smartphone / Dark Web app panel inside the action card.`,
+      content: `
+<!-- TAB 5: PUBLIC LIBRARY -->
+<div id="tabLibrary" class="tab-content hidden">
+  <label>PUBLIC LIBRARY — FREE RESEARCH &amp; SKILL BUILDING ($0)</label>
+  <div id="libraryStatus" style="font-size:12px; color:var(--muted); margin-bottom:8px;"></div>
+  <div id="libraryList" class="grid-2"></div>
+</div>
+<!-- TAB 6: SMARTPHONE & DARK WEB -->
+<div id="tabPhone" class="tab-content hidden">
+  <div class="phone-screen">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <label style="margin:0;">PERSONAL SMARTPHONE // ENCRYPTED DRAWER</label>
+      <span id="phoneSignalTag" class="tag">Standard Carrier</span>
+    </div>
+    <div id="phoneAppContent"></div>
+  </div>
+</div>`
+    },
+    {
+      id: `v11_gamedb_jobs_and_venues`,
+      title: `Upgrade GAME_DB with noInterview flags, libraryTopics & darkWebListings`,
+      category: `data`,
+      op: `regexReplace`,
+      target: `jobs:\\s*\\[[\\s\\S]*?grantsClass:\\s*"Certified Tradesman"[^\\}]*\\}\\s*\\]`,
+      checkApplied: [`noInterview:`, `libraryTopics:`],
+      description: `Adds noInterview & interviewThreshold fields to GAME_DB.jobs and appends GAME_DB.libraryTopics and GAME_DB.darkWebListings.`,
+      content: `jobs: [
+{ id: "odd_jobs", title: "Day Labor / Odd Jobs", pay: 85, hours: 6, energyCost: 28, reqClass: null, grantsClass: "General Laborer", xpNeeded: 3, noInterview: true },
+{ id: "retail", title: "Retail / Restaurant Shift", pay: 95, hours: 6, energyCost: 24, reqClass: null, grantsClass: "Service & Retail Worker", xpNeeded: 3, noInterview: true },
+{ id: "dock", title: "Dock & Cargo Loading", pay: 145, hours: 8, energyCost: 38, reqClass: null, grantsClass: "Dock Worker", xpNeeded: 3, noInterview: false, interviewSkill: "logistics", interviewReq: 1 },
+{ id: "fishing", title: "Commercial Fishing / Salvage Run", pay: 210, hours: 8, energyCost: 40, reqBoat: true, grantsClass: "Commercial Fishing Worker", xpNeeded: 3, noInterview: false, interviewSkill: "maritime", interviewReq: 1 },
+{ id: "mechanic", title: "Tire, Oil & Garage Shift", pay: 155, hours: 7, energyCost: 30, reqClass: null, grantsClass: "Automotive Technician", xpNeeded: 4, noInterview: false, interviewSkill: "mechanics", interviewReq: 2 },
+{ id: "oilfield", title: "Oil Field / Quarry Shift", pay: 280, hours: 10, energyCost: 50, reqClass: null, grantsClass: "Heavy Industrial Hand", xpNeeded: 4, noInterview: false, interviewSkill: "industrial", interviewReq: 2 },
+{ id: "hunting", title: "Backcountry Hunting / Trapping", pay: 160, hours: 7, energyCost: 35, reqWeaponPower: 2, grantsClass: "Hunter", xpNeeded: 3, noInterview: true },
+{ id: "trade_school", title: "Study / Trade School Class (-$60)", pay: -60, hours: 5, energyCost: 20, reqClass: null, grantsClass: "Certified Tradesman", xpNeeded: 4, noInterview: true }
+],
+libraryTopics: [
+{ id: "lib_mechanics", title: "Auto & Diesel Repair Manuals", skill: "mechanics", hours: 3, energyCost: 12, grantsClass: "Library Self-Taught Mechanic", xpNeeded: 3, note: "Helps pass Automotive Tech interviews." },
+{ id: "lib_logistics", title: "Port Logistics & Heavy Safety", skill: "logistics", hours: 3, energyCost: 12, grantsClass: "Safety & Freight Literacy", xpNeeded: 2, note: "Qualifies for Dock & Industrial interviews." },
+{ id: "lib_maritime", title: "Coastal Navigation & Trawling", skill: "maritime", hours: 3, energyCost: 12, grantsClass: "Maritime Charts Reader", xpNeeded: 2, note: "Helps pass Commercial Fishing interviews." },
+{ id: "lib_industrial", title: "Rig Operations & Geology", skill: "industrial", hours: 3, energyCost: 14, grantsClass: "Industrial Safety Studied", xpNeeded: 3, note: "Helps pass Oil Field & Quarry interviews." },
+{ id: "lib_opsec", title: "Digital Privacy & Onion Routing", skill: "opsec", hours: 3, energyCost: 12, grantsClass: "Digital OpSec", xpNeeded: 2, unlocksDarkWeb: true, note: "2 sessions unlock the Dark Web smartphone browser." }
+],
+darkWebListings: [
+{ id: "dw_browse", title: "Browse Onion Drop Forums", cost: 0, pay: 0, heat: 10, hours: 1, energyCost: 8, desc: "Establishes illicit street contacts (+10 Heat)." },
+{ id: "dw_gig", title: "Encrypted Courier Drop", cost: 0, pay: 620, heat: 28, hours: 5, energyCost: 24, reqIllicit: true, desc: "High-risk parcel delivery (+$620, +28 Heat)." },
+{ id: "dw_clean_id", title: "Order Scrubbed Registry / Fake Docs", cost: 450, pay: 0, heat: 22, hours: 4, energyCost: 10, reqIllicit: true, clearsRecord: true, desc: "Removes Criminal Record for $450 (+22 Heat, sting risk)." },
+{ id: "dw_burner", title: "Activate Burner SIM & VPN Scrub", cost: 200, pay: 0, heat: -18, hours: 2, energyCost: 6, reqIllicit: true, desc: "Reduces Legal Heat by 18 for $200." }
+]`
+    },
+    {
+      id: `v11_state_init`,
+      title: `Track interviewedJobs, researchXp & Dark Web flags in state`,
+      category: `logic`,
+      op: `insertAfter`,
+      target: `classXp: {},`,
+      checkApplied: [`interviewedJobs:`, `researchXp:`],
+      description: `Initializes state.interviewedJobs, state.researchXp, state.darkWebUnlocked, and state.burnerSimActive for new characters.`,
+      content: `
+interviewedJobs: [],
+researchXp: {},
+darkWebUnlocked: false,
+burnerSimActive: false,`
+    },
+    {
+      id: `v11_illicit_and_venue_functions`,
+      title: `Add hasIllicitAccess(), interview evaluator, Library & Dark Web functions`,
+      category: `function`,
+      op: `insertBefore`,
+      target: `function populateGameMenus() {`,
+      checkApplied: [`function hasIllicitAccess()`, `function useDarkWeb(`],
+      description: `Adds core v1.1 systems: hasIllicitAccess() gating, skill-based attemptInterview(), Public Library doResearch(), and Smartphone Dark Web operations with Heat sting checks.`,
+      content: `function hasIllicitAccess() {
+  if (!state) return false;
+  const illicitFactions = ["Biker Gangs", "Mafias", "Gangsters", "Unorganized Criminals", "Organized Criminals", "Terrorist"];
+  const illicitClasses = ["Petty Criminal / Delinquent", "Joined a Gang", "Prospect for Local MC", "Worker for Local Mafia", "Prospect for Organized Crime Syndicate", "Works for International Arms Dealer", "Petty Criminal"];
+  if (illicitFactions.includes(state.faction)) return true;
+  if (state.classes.some(c => illicitClasses.includes(c))) return true;
+  if (state.darkWebUnlocked || state.heat >= 15) return true;
+  return false;
+}
+
+function getSkillScore(skillKey) {
+  if (!skillKey || !state) return 0;
+  let score = state.researchXp[skillKey] || 0;
+  if (state.classes.includes("Certified Tradesman")) score += 1;
+  if (state.classes.includes("Construction Worker") || state.classes.includes("Factory Worker")) score += 1;
+  if (skillKey === "mechanics" && state.classes.includes("Entry-Level Tire & Oil Change Tech")) score += 2;
+  if (skillKey === "maritime" && (state.classes.includes("Dock Worker") || state.classes.includes("Commercial Fishing Worker"))) score += 2;
+  if (skillKey === "logistics" && (state.classes.includes("Rural Transport Worker") || state.classes.includes("Dock Worker"))) score += 2;
+  if (skillKey === "industrial" && (state.classes.includes("Oil Field / Rig Worker") || state.classes.includes("Quarry Worker"))) score += 2;
+  return score;
+}
+
+function attemptInterview(job) {
+  if (state.needs.energy < 10) {
+    return logEvent("Too exhausted to sit through a job interview.", "bad");
+  }
+  state.needs.energy = Math.max(0, state.needs.energy - 10);
+  advanceTime(1);
+  const score = getSkillScore(job.interviewSkill);
+  const req = job.interviewReq || 1;
+  const hasRecord = state.statuses.includes("Criminal Record");
+  if (hasRecord && !hasIllicitAccess()) {
+    logEvent("INTERVIEW FAILED (" + job.title + "): Background check flagged your Criminal Record.", "bad");
+    updateUI();
+    return;
+  }
+  if (score >= req) {
+    state.interviewedJobs.push(job.id);
+    logEvent("INTERVIEW PASSED: Hired for " + job.title + "! Click again to start your first shift.", "good");
+  } else {
+    logEvent("INTERVIEW FAILED (" + job.title + "): Needs " + req + " " + (job.interviewSkill || "trade") + " skill/research points (you have " + score + "). Visit the Public Library!", "bad");
+  }
+  updateUI();
+}
+
+function renderJobButtons() {
+  const jobDiv = doc_getId("jobList");
+  if (!jobDiv) return;
+  jobDiv.innerHTML = "";
+  GAME_DB.jobs.forEach(j => {
+    const btn = document.createElement("button");
+    const payText = j.pay >= 0 ? "+$" + Math.round(j.pay * state.location.wageMult) : "-$" + Math.abs(j.pay);
+    const passed = j.noInterview || state.interviewedJobs.includes(j.id);
+    const badge = j.noInterview
+      ? '<span class="interview-pill free">noInterview: Direct Start</span>'
+      : (passed
+        ? '<span class="interview-pill passed">Interview Passed</span>'
+        : '<span class="interview-pill">Interview Req (' + (j.interviewSkill || "skill") + ' ' + getSkillScore(j.interviewSkill) + '/' + (j.interviewReq || 1) + ')</span>');
+    btn.innerHTML = j.title + '<br><span style="font-size:11px; color:var(--muted);">' + payText + ' | ' + j.hours + 'h | -' + j.energyCost + ' Energy</span><br>' + badge;
+    btn.onclick = () => workJob(j);
+    jobDiv.appendChild(btn);
+  });
+}
+
+function doResearch(topicId) {
+  const topic = (GAME_DB.libraryTopics || []).find(t => t.id === topicId);
+  if (!topic) return;
+  if (state.needs.energy < topic.energyCost) {
+    return logEvent("Too tired to focus at the Public Library. Get some rest first.", "bad");
+  }
+  state.needs.energy = Math.max(0, state.needs.energy - topic.energyCost);
+  state.researchXp[topic.skill] = (state.researchXp[topic.skill] || 0) + 1;
+  advanceTime(topic.hours);
+  let extra = "";
+  if (topic.unlocksDarkWeb && state.researchXp[topic.skill] >= 2 && !state.darkWebUnlocked) {
+    state.darkWebUnlocked = true;
+    extra = " <b>[Unlocked Dark Web Browser in Smartphone Tab!]</b>";
+  }
+  if (state.researchXp[topic.skill] >= topic.xpNeeded && !state.classes.includes(topic.grantsClass)) {
+    state.classes.push(topic.grantsClass);
+    extra += " <b>[Class Earned: " + topic.grantsClass + "]</b>";
+  }
+  logEvent("Public Library: Studied <b>" + topic.title + "</b> (" + topic.skill + " XP: " + state.researchXp[topic.skill] + ")." + extra, "good");
+  updateUI();
+}
+
+function renderLibraryUI() {
+  const statusEl = doc_getId("libraryStatus");
+  const listEl = doc_getId("libraryList");
+  if (!listEl || !statusEl) return;
+  const entries = Object.keys(state.researchXp).map(k => k + ": " + state.researchXp[k]).join(" | ");
+  statusEl.textContent = entries ? "Research XP — " + entries : "Free civic access ($0). Build research XP to qualify for skilled job interviews or Digital OpSec.";
+  listEl.innerHTML = "";
+  (GAME_DB.libraryTopics || []).forEach(t => {
+    const btn = document.createElement("button");
+    const cur = state.researchXp[t.skill] || 0;
+    btn.innerHTML = t.title + '<br><span style="font-size:11px; color:var(--muted);">$0 | ' + t.hours + 'h | -' + t.energyCost + ' Energy | XP: ' + cur + '</span><br><span style="font-size:10px; color:var(--accent);">' + t.note + '</span>';
+    btn.onclick = () => doResearch(t.id);
+    listEl.appendChild(btn);
+  });
+}
+
+function renderPhoneUI() {
+  const contentEl = doc_getId("phoneAppContent");
+  const sigEl = doc_getId("phoneSignalTag");
+  if (!contentEl || !sigEl) return;
+  const illicit = hasIllicitAccess();
+  sigEl.textContent = state.burnerSimActive ? "Burner SIM Active" : (illicit ? "Onion Node Ready" : "Clean Civilian SIM");
+  sigEl.className = "tag " + (illicit ? "wanted" : "earned");
+  let html = '<div style="font-size:12px; color:var(--muted); margin-bottom:8px;">Illicit Access: <b style="color:' + (illicit ? 'var(--green)' : 'var(--red)') + ';">' + (illicit ? "GRANTED" : "RESTRICTED") + '</b> | Current Legal Heat: <b>' + state.heat + '%</b></div>';
+  html += '<div class="darkweb-box"><div class="darkweb-warn">DARK WEB APP // TOR ONION ROUTER — Every action carries Heat &amp; law-enforcement sting risk.</div><div class="grid-2">';
+  (GAME_DB.darkWebListings || []).forEach(item => {
+    const locked = item.reqIllicit && !illicit;
+    html += '<button class="danger" ' + (locked ? 'disabled' : '') + ' data-dw="' + item.id + '" onclick="useDarkWeb(this.dataset.dw)">' + item.title + '<br><span style="font-size:10px; color:var(--muted);">' + item.desc + '</span></button>';
+  });
+  html += '</div></div>';
+  contentEl.innerHTML = html;
+}
+
+function useDarkWeb(actionId) {
+  const item = (GAME_DB.darkWebListings || []).find(d => d.id === actionId);
+  if (!item) return;
+  if (item.reqIllicit && !hasIllicitAccess()) {
+    return logEvent("Dark Web access blocked: Establish street contacts or study Digital OpSec at the Public Library first.", "bad");
+  }
+  if (state.cash < item.cost) {
+    return logEvent("Insufficient funds ($" + item.cost + " required).", "bad");
+  }
+  if (state.needs.energy < item.energyCost) {
+    return logEvent("Too exhausted to operate securely.", "bad");
+  }
+  state.cash -= item.cost;
+  state.cash += item.pay;
+  state.needs.energy = Math.max(0, state.needs.energy - item.energyCost);
+  const heatDelta = state.burnerSimActive && item.heat > 0 ? Math.max(2, Math.round(item.heat * 0.65)) : item.heat;
+  state.heat = Math.max(0, state.heat + heatDelta);
+  if (actionId === "dw_browse") state.darkWebUnlocked = true;
+  if (actionId === "dw_burner") state.burnerSimActive = true;
+  if (item.clearsRecord) {
+    state.statuses = state.statuses.filter(s => s !== "Criminal Record");
+  }
+  advanceTime(item.hours);
+  if (item.heat > 0 && state.heat >= 45 && Math.random() < 0.25) {
+    const penalty = Math.min(state.cash, 350);
+    state.cash -= penalty;
+    state.heat += 15;
+    logEvent("DARK WEB STING: Law enforcement traced the node! Lost $" + penalty + " and +15 Heat.", "bad");
+  } else {
+    logEvent("Dark Web App (" + item.title + "): Net cash " + (item.pay - item.cost >= 0 ? "+$" + (item.pay - item.cost) : "-$" + Math.abs(item.pay - item.cost)) + ", Heat " + (heatDelta >= 0 ? "+" + heatDelta : heatDelta) + ".", item.heat > 0 ? "bad" : "good");
+  }
+  updateUI();
+}
+
+`
+    },
+    {
+      id: `v11_hook_populate_menus`,
+      title: `Wire renderJobButtons() and renderLibraryUI() into populateGameMenus()`,
+      category: `logic`,
+      op: `regexReplace`,
+      target: `const jobDiv = doc_getId\\("jobList"\\);[\\s\\S]*?jobDiv\\.appendChild\\(btn\\);\\s*\\}\\);`,
+      checkApplied: [`renderJobButtons();`],
+      description: `Replaces the static job button loop with renderJobButtons() and initializes the Public Library and Smartphone views.`,
+      content: `renderJobButtons();
+renderLibraryUI();
+renderPhoneUI();`
+    },
+    {
+      id: `v11_interview_and_illicit_gating`,
+      title: `Enforce skill interviews in workJob(), hasIllicitAccess() in doCrime() & UI sync`,
+      category: `logic`,
+      op: `insertBefore`,
+      target: `const actualPay = job.pay >= 0 ? Math.round(job.pay * state.location.wageMult) : job.pay;`,
+      checkApplied: [`if (!job.noInterview && !state.interviewedJobs.includes(job.id))`],
+      description: `Checks job.noInterview before paying out skilled work shifts so un-interviewed players trigger attemptInterview(job).`,
+      content: `if (!job.noInterview && !state.interviewedJobs.includes(job.id)) {
+  return attemptInterview(job);
+}
+`
+    },
+    {
+      id: `v11_crime_illicit_gate`,
+      title: `Gate smuggling behind hasIllicitAccess() & refresh v1.1 panels on updateUI()`,
+      category: `logic`,
+      op: `insertAfter`,
+      target: `else if (kind === "smuggle") {`,
+      checkApplied: [`if (!hasIllicitAccess())`],
+      description: `Prevents clean civilians with no criminal standing or Dark Web access from running contraband.`,
+      content: `
+if (!hasIllicitAccess()) {
+  return logEvent("Access denied: Smuggling requires illicit standing (hasIllicitAccess) or Dark Web contacts.", "bad");
+}`
+    },
+    {
+      id: `v11_updateui_sync`,
+      title: `Refresh Library, Interview & Smartphone panels in updateUI()`,
+      category: `logic`,
+      op: `insertAfter`,
+      target: `drawPixelScene();`,
+      checkApplied: [`renderLibraryUI();`, `renderPhoneUI();`],
+      description: `Keeps job interview badges, Library XP counters, and Dark Web Heat indicators synced after every action.`,
+      content: `
+if (typeof renderJobButtons === "function") renderJobButtons();
+if (typeof renderLibraryUI === "function") renderLibraryUI();
+if (typeof renderPhoneUI === "function") renderPhoneUI();`
+    }
+  ]
+};
+
+// ============================================================================
+// CLEAN V1.0 REFERENCE SOURCE (FOR TESTING PATCHES WITHOUT LOCAL FILE)
+// ============================================================================
+const REFERENCE_V10_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Second Life — Grounded Life Simulator</title>
+<style>
+:root {
+--bg: #121417;
+--panel: #1b1f24;
+--panel-alt: #242931;
+--border: #38414d;
+--text: #e6edf3;
+--muted: #8b949e;
+--accent: #f0a830;
+--green: #3fb950;
+--red: #f85149;
+--blue: #58a6ff;
+}
+* { box-sizing: border-box; font-family: 'Courier New', Courier, monospace; }
+body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); display: flex; justify-content: center; }
+.container { width: 100%; max-width: 1050px; }
+h1, h2, h3 { margin: 0 0 10px 0; color: var(--accent); letter-spacing: 1px; }
+.card { background: var(--panel); border: 2px solid var(--border); padding: 16px; margin-bottom: 16px; box-shadow: 4px 4px 0px #090a0c; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 768px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: bold; }
+select, input[type="text"], input[type="number"] { width: 100%; padding: 8px; background: var(--bg); color: var(--text); border: 2px solid var(--border); font-size: 14px; margin-bottom: 10px; }
+button { background: var(--panel-alt); color: var(--text); border: 2px solid var(--border); padding: 8px 14px; cursor: pointer; font-weight: bold; font-size: 13px; box-shadow: 2px 2px 0px #090a0c; transition: 0.1s; }
+button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.primary { background: var(--accent); color: #111; border-color: #ffd07b; }
+button.primary:hover { background: #ffba42; color: #000; }
+button.danger { border-color: var(--red); color: var(--red); }
+#pixelCanvas { width: 100%; height: 220px; background: #1a2634; border: 2px solid var(--border); image-rendering: pixelated; display: block; }
+.stat-row { margin-bottom: 8px; }
+.stat-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 2px; }
+.bar-bg { width: 100%; height: 12px; background: #0d1014; border: 1px solid var(--border); }
+.bar-fill { height: 100%; transition: width 0.2s; }
+.tag { display: inline-block; background: var(--panel-alt); border: 1px solid var(--border); padding: 3px 7px; font-size: 11px; margin: 2px 4px 2px 0; }
+.tag.earned { border-color: var(--green); color: var(--green); }
+.tag.wanted { border-color: var(--red); color: var(--red); }
+#logBox { height: 220px; overflow-y: auto; background: #0d1014; border: 2px solid var(--border); padding: 12px; font-size: 13px; line-height: 1.5; }
+.log-entry { margin-bottom: 8px; border-bottom: 1px dashed #22272e; padding-bottom: 6px; }
+.log-time { color: var(--accent); font-weight: bold; }
+.log-bad { color: var(--red); }
+.log-good { color: var(--green); }
+.tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.tab-btn.active { border-color: var(--accent); color: var(--accent); background: #2c323b; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+<div id="creatorScreen">
+<div class="card">
+<h1>SECOND LIFE // CHARACTER CREATOR</h1>
+<p style="color:var(--muted); font-size:13px; margin:0;">Grounded modern realism. No forced plot hooks. Your starting conditions, classes, assets, and legal consequences are strictly tracked.</p>
+</div>
+<div class="grid-2">
+<div class="card">
+<h3>1. IDENTITY &amp; AGE STAGE</h3>
+<label>CHARACTER NAME</label>
+<input type="text" id="cName" value="Alex Mercer">
+<label>EXACT STARTING AGE (YEARS)</label>
+<input type="number" id="cExactAge" min="5" max="85" value="20" onchange="syncAgeStage()">
+<label>LIFE STAGE &amp; BACKGROUND CONDITION</label>
+<select id="cAgeStage" onchange="applyAgeRules()"></select>
+<div id="ageRuleNote" style="font-size:11px; color:var(--accent); margin-bottom:8px;"></div>
+<label>STARTING COUNTRY / REGION</label>
+<select id="cLocation"></select>
+<label>STARTING FACTION / STANDING</label>
+<select id="cFaction"></select>
+</div>
+<div class="card">
+<h3>2. APPEARANCE &amp; STYLE</h3>
+<div class="grid-2">
+<div>
+<label>BODY BUILD</label>
+<select id="cBuild"><option>Average / In Shape</option><option>Swimmer</option><option>Sleeper Build (Heavy)</option><option>Petite</option><option>Voluptuous</option><option>Ripped</option><option>Large / Unhealthy</option><option>Large But Strong</option></select>
+</div>
+<div>
+<label>STARTING STYLE (FASHION)</label>
+<select id="cStyle"><option>Casual</option><option>Rural Casual</option><option>Work Wear</option><option>Ocean Trades Wear</option><option>Hunters Wear</option><option>Street Wear</option><option>Biker</option><option>Militant</option><option>Business Casual</option><option>Punk / Goth</option><option>Mafia / Suit</option></select>
+</div>
+</div>
+<div class="grid-3">
+<div><label>HAIR STYLE</label><select id="cHair"><option>Short Male Cut</option><option>Short Female Cut</option><option>Medium Cut</option><option>Long Cut</option><option>Alt / Shaved</option></select></div>
+<div><label>HAIR COLOR</label><select id="cHairColor"><option value="#3b2818">Brown</option><option value="#18181c">Black</option><option value="#d6b35c">Blonde</option><option value="#7a5230">Golden Brown</option><option value="#8f3224">Red</option><option value="#d8dee9">White</option></select></div>
+<div><label>EYE COLOR</label><select id="cEyes"><option>Brown</option><option>Blue</option><option>Greenish Blue</option><option>Blue w/ Golden Center</option><option>Steel</option><option>Hazel</option><option>Green</option></select></div>
+</div>
+<label>PIERCINGS</label>
+<input type="text" id="cPiercings" value="None" placeholder="e.g. None, Eyebrow, Ears, Nose...">
+</div>
+</div>
+<div class="card">
+<h3>3. STARTING CLASS, ASSETS &amp; GEAR</h3>
+<div class="grid-3">
+<div><label>STARTING CLASS (EXPERIENCE)</label><select id="cClass"></select></div>
+<div><label>STARTING FUNDS</label><select id="cFunds"></select></div>
+<div><label>STARTING WEAPON (LEGALITY TRACKED)</label><select id="cWeapon"></select></div>
+</div>
+<div class="grid-2">
+<div><label>STARTING HOME / SHELTER</label><select id="cHome"></select></div>
+<div><label>STARTING VEHICLE / VESSEL</label><select id="cVehicle"></select></div>
+</div>
+<div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center;">
+<span style="font-size:12px; color:var(--muted);">Note: Under-18 characters automatically start Unclassed unless set to War/Impoverished conditions.</span>
+<button class="primary" onclick="startGame()">ENTER SECOND LIFE &gt;&gt;</button>
+</div>
+</div>
+</div>
+<div id="gameScreen" class="hidden">
+<div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+<div>
+<h2 id="hudName" style="margin:0;">ALEX MERCER</h2>
+<div id="hudMeta" style="font-size:12px; color:var(--muted);">Age 20 | United States | Working Class Civilian</div>
+</div>
+<div style="text-align:right;">
+<div id="hudClock" style="font-size:15px; font-weight:bold; color:var(--accent);">Day 1 — 08:00 (Morning)</div>
+<div id="hudCash" style="font-size:14px; color:var(--green); font-weight:bold;">$5,000 USD</div>
+</div>
+</div>
+<div class="grid-2">
+<div>
+<div class="card" style="padding:10px;">
+<canvas id="pixelCanvas" width="480" height="220"></canvas>
+<div id="sceneCaption" style="font-size:11px; color:var(--muted); margin-top:6px; text-align:center;">Location: Apartment Cheap | Vehicle: 1990 Honda Civic</div>
+</div>
+<div class="card">
+<h3>NEEDS &amp; CONDITION</h3>
+<div id="needsContainer"></div>
+<div style="margin-top:10px;"><label>EARNED CLASSES &amp; SKILLS</label><div id="classTags"></div></div>
+<div style="margin-top:8px;"><label>STATUSES, INJURIES &amp; LEGAL HEAT</label><div id="statusTags"></div></div>
+</div>
+</div>
+<div>
+<div class="card">
+<div class="tabs">
+<button class="tab-btn active" onclick="switchTab('tabLife', this)">DAILY LIFE</button>
+<button class="tab-btn" onclick="switchTab('tabWork', this)">WORK &amp; TRAINING</button>
+<button class="tab-btn" onclick="switchTab('tabMarket', this)">ASSETS &amp; MARKET</button>
+<button class="tab-btn" onclick="switchTab('tabTravel', this)">TRAVEL &amp; CRIME</button>
+</div>
+<div id="tabLife" class="tab-content">
+<div class="grid-2">
+<button onclick="doAction('sleep')">Sleep / Rest (+Energy, +Health, 8h)</button>
+<button onclick="doAction('eatCheap')">Eat Cheap Meal (-$12, +Hunger, 1h)</button>
+<button onclick="doAction('eatGood')">Cook / Diner Meal (-$30, +Hunger, +Morale, 1h)</button>
+<button onclick="doAction('exercise')">Work Out / Train (+Health, -Energy, 2h)</button>
+<button onclick="doAction('relax')">Hang Out / Unwind (+Morale, 2h)</button>
+<button onclick="doAction('maintain')">Maintain Home / Vehicle (-$25, +Condition, 3h)</button>
+</div>
+</div>
+<div id="tabWork" class="tab-content hidden">
+<label>AVAILABLE JOBS &amp; PATHS (EARNS CASH + CLASS XP)</label>
+<div id="jobList" class="grid-2"></div>
+</div>
+<div id="tabMarket" class="tab-content hidden">
+<label>BUY VEHICLES &amp; VESSELS</label>
+<select id="buyVehicleSelect"></select>
+<button onclick="buyAsset('vehicle')" style="margin-bottom:10px;">Purchase Vehicle</button>
+<label>BUY / RENT PROPERTY</label>
+<select id="buyHomeSelect"></select>
+<button onclick="buyAsset('home')" style="margin-bottom:10px;">Acquire Property</button>
+<label>BUY WEAPONS &amp; GEAR</label>
+<select id="buyWeaponSelect"></select>
+<button onclick="buyAsset('weapon')">Acquire Gear / Weapon</button>
+</div>
+<div id="tabTravel" class="tab-content hidden">
+<label>RELOCATE TO ANOTHER COUNTRY ($1,200 TRAVEL COST)</label>
+<select id="travelSelect"></select>
+<button onclick="travelCountry()" style="margin-bottom:12px;">Relocate (24h)</button>
+<label>HIGH-RISK / ILLEGAL ACTIONS (CONSEQUENCES APPLY)</label>
+<div class="grid-2">
+<button class="danger" onclick="doCrime('petty')">Petty Theft / Hustle (+$150-$400, +Heat)</button>
+<button class="danger" onclick="doCrime('smuggle')">Run Contraband (+$1,200, High Heat)</button>
+<button class="danger" onclick="doCrime('layLow')">Lay Low / Bribe (-$500, -Heat, 12h)</button>
+<button onclick="doAction('doctor')">Clinic / Patch Injuries (-$250, +Health, 3h)</button>
+</div>
+</div>
+</div>
+<!-- Sandbox Event Log -->
+<div class="card">
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+<h3 style="margin:0;">SIMULATION LOG</h3>
+<button onclick="resetToCreator()" style="padding:4px 8px; font-size:11px;">New Character</button>
+</div>
+<div id="logBox"></div>
+</div>
+</div>
+</div>
+</div>
+__SCRIPT_OPEN__
+const GAME_DB = {
+ages: [
+{ id: "child", label: "Before 18 (1–17) — Standard Childhood", min: 5, max: 17, forceUnclassed: true, note: "Starts Unclassed. Focus on schooling, survival, and early skills." },
+{ id: "child_war", label: "Before 18 (1–17) — War / Impoverished Conditions", min: 5, max: 17, forceUnclassed: false, note: "Harsh conditions allow early survival/militant/labor classes." },
+{ id: "hs_grad", label: "Out of High-School (18–19)", min: 18, max: 19, forceUnclassed: false, note: "Fresh graduate. Entry-level trades, military, college, or street paths." },
+{ id: "hs_none", label: "18–19 — No Schooling", min: 18, max: 19, forceUnclassed: false, note: "No diploma; relies on manual labor, hustles, or criminal syndicates." },
+{ id: "hs_war", label: "18–19 — War / Impoverished Conditions", min: 18, max: 19, forceUnclassed: false, note: "High-risk survival environment." },
+{ id: "young_adult", label: "Young Adult (20–25) — Chosen Class Start", min: 20, max: 25, forceUnclassed: false, note: "Established starter background and full access to adult assets." },
+{ id: "adult", label: "Established Adult (26–45)", min: 26, max: 45, forceUnclassed: false, note: "Prime working years with broader career mobility." },
+{ id: "older", label: "Veteran / Older Adult (46+)", min: 46, max: 85, forceUnclassed: false, note: "High life experience; physical fatigue builds faster." }
+],
+locations: [
+{ name: "United States of America", region: "North America", gunLaw: "permissive", wageMult: 1.0 },
+{ name: "Canada", region: "North America", gunLaw: "strict", wageMult: 0.95 },
+{ name: "Mexico", region: "North America", gunLaw: "restricted", wageMult: 0.55 },
+{ name: "United Kingdom", region: "Europe", gunLaw: "strict", wageMult: 0.95 },
+{ name: "Germany", region: "Europe", gunLaw: "strict", wageMult: 1.0 },
+{ name: "Russian Federation", region: "Eastern Europe", gunLaw: "restricted", wageMult: 0.6 },
+{ name: "Ukraine", region: "Eastern Europe", gunLaw: "wartime", wageMult: 0.5 },
+{ name: "Poland", region: "Europe", gunLaw: "restricted", wageMult: 0.7 },
+{ name: "Italy", region: "Europe", gunLaw: "restricted", wageMult: 0.85 },
+{ name: "Greece", region: "Europe", gunLaw: "restricted", wageMult: 0.7 },
+{ name: "Turkey", region: "Middle East", gunLaw: "restricted", wageMult: 0.6 },
+{ name: "Iraq", region: "Middle East", gunLaw: "wartime", wageMult: 0.45 },
+{ name: "Syria", region: "Middle East", gunLaw: "wartime", wageMult: 0.4 },
+{ name: "Saudi Arabia", region: "Middle East", gunLaw: "strict", wageMult: 0.9 },
+{ name: "Somalia", region: "Africa", gunLaw: "wartime", wageMult: 0.35 },
+{ name: "Kenya", region: "Africa", gunLaw: "strict", wageMult: 0.45 },
+{ name: "South Africa", region: "Africa", gunLaw: "restricted", wageMult: 0.6 },
+{ name: "Japan", region: "Asia", gunLaw: "strict", wageMult: 0.95 },
+{ name: "South Korea", region: "Asia", gunLaw: "strict", wageMult: 0.9 },
+{ name: "Vietnam", region: "Asia", gunLaw: "strict", wageMult: 0.45 },
+{ name: "China", region: "Asia", gunLaw: "strict", wageMult: 0.65 },
+{ name: "India", region: "Asia", gunLaw: "restricted", wageMult: 0.45 },
+{ name: "Afghanistan", region: "Asia", gunLaw: "wartime", wageMult: 0.35 },
+{ name: "Australia", region: "Oceania", gunLaw: "strict", wageMult: 1.0 },
+{ name: "Brazil", region: "South America", gunLaw: "restricted", wageMult: 0.55 },
+{ name: "Colombia", region: "South America", gunLaw: "restricted", wageMult: 0.5 },
+{ name: "Argentina", region: "South America", gunLaw: "restricted", wageMult: 0.55 },
+{ name: "Iceland", region: "Europe", gunLaw: "restricted", wageMult: 1.05 }
+],
+factions: [
+"Working Class Civilian", "Civilian", "Laborer", "Security", "Police Cadets",
+"Military Recruits", "Anti Terror Resistance", "Resistance", "Biker Gangs",
+"Mafias", "Gangsters", "Unorganized Criminals", "Organized Criminals", "Terrorist"
+],
+classes: [
+"No Experience (Unclassed)", "Commercial Fishing Worker", "Dock Worker", "Rural Transport Worker",
+"Oil Field / Rig Worker", "Hunter", "Liked Chemistry in High-School", "Construction Worker",
+"Regional Road Maintenance Worker", "Quarry Worker", "Factory Worker", "Ranch Hand",
+"Agricultural Worker", "Sanitation Worker", "Exterminator Employee", "Entry-Level Tire & Oil Change Tech",
+"Entry-Level Security Guard", "Retail / Grocery Worker", "Restaurant / Pizza / Coffee Worker", "Pool Boy",
+"Just Recruited into Military", "Applied for Police Academy", "Applied for FAFSA / Trade School",
+"Petty Criminal / Delinquent", "Joined a Gang", "Prospect for Local MC",
+"Worker for Local Mafia", "Prospect for Organized Crime Syndicate",
+"Works for International Arms Dealer", "Joined Local Resistance Group"
+],
+funds: [
+{ label: "Absolutely $0", amount: 0 },
+{ label: "Very Low — $2,000 USD", amount: 2000 },
+{ label: "Low — $5,000 USD", amount: 5000 },
+{ label: "Low Medium — $7,500 USD", amount: 7500 },
+{ label: "Medium — $10,000 USD", amount: 10000 },
+{ label: "Low High — $15,000 USD", amount: 15000 },
+{ label: "High — $20,000 USD", amount: 20000 },
+{ label: "Trust Fund Baby — $50,000 USD", amount: 50000 },
+{ label: "Mysterious Benefactor — $100,000 USD", amount: 100000 }
+],
+homes: [
+{ name: "No Starting Home (Homeless / Drifter)", cost: 0, restBonus: 0.7, upkeep: 0, type: "street" },
+{ name: "Nice Cloth Wall Tent x2 on Rural Property", cost: 1500, restBonus: 0.85, upkeep: 5, type: "rural" },
+{ name: "2-Acre Piece of Property With Nothing", cost: 4000, restBonus: 0.75, upkeep: 10, type: "rural" },
+{ name: "Van With Built-In Bed", cost: 3500, restBonus: 0.9, upkeep: 15, type: "vehicle" },
+{ name: "1980s Winnebago RV", cost: 6500, restBonus: 1.0, upkeep: 25, type: "vehicle" },
+{ name: "Live-Aboard 1974 Chris-Craft Boat", cost: 14000, restBonus: 1.05, upkeep: 60, type: "boat" },
+{ name: "Inherited Boarded-Up Barn", cost: 0, restBonus: 0.85, upkeep: 15, type: "rural" },
+{ name: "Abandoned Storefront", cost: 0, restBonus: 0.85, upkeep: 20, type: "urban" },
+{ name: "Inherited Izba (Traditional Log House)", cost: 0, restBonus: 1.0, upkeep: 15, type: "rural" },
+{ name: "Old Gas Station in Rural Town (Inherited)", cost: 0, restBonus: 0.95, upkeep: 25, type: "rural" },
+{ name: "Claimed / Inherited Old Cabin", cost: 0, restBonus: 1.0, upkeep: 15, type: "rural" },
+{ name: "Inherited Old Warehouse", cost: 0, restBonus: 0.95, upkeep: 40, type: "urban" },
+{ name: "Rented Room", cost: 400, restBonus: 0.95, upkeep: 35, type: "urban" },
+{ name: "Apartment — Cheap", cost: 700, restBonus: 1.0, upkeep: 50, type: "urban" },
+{ name: "Apartment — Moderate", cost: 1400, restBonus: 1.15, upkeep: 90, type: "urban" },
+{ name: "Apartment — Expensive", cost: 2800, restBonus: 1.3, upkeep: 160, type: "urban" },
+{ name: "Inherited Shack / Mobile Home", cost: 0, restBonus: 0.95, upkeep: 20, type: "rural" },
+{ name: "Owned Trailer", cost: 8000, restBonus: 1.05, upkeep: 30, type: "rural" }
+],
+vehicles: [
+{ name: "No Vehicle", cost: 0, speed: 1, cargo: 1, category: "none" },
+{ name: "Skateboard", cost: 80, speed: 1.2, cargo: 1, category: "light" },
+{ name: "Bicycle", cost: 250, speed: 1.4, cargo: 2, category: "light" },
+{ name: "Electric Scooter", cost: 600, speed: 1.6, cargo: 2, category: "light" },
+{ name: "Gas-Powered Bicycle", cost: 750, speed: 1.8, cargo: 2, category: "light" },
+{ name: "Dirtbike", cost: 2200, speed: 2.2, cargo: 2, category: "moto" },
+{ name: "Honda Rebel Motorcycle", cost: 3200, speed: 2.5, cargo: 2, category: "moto" },
+{ name: "Mom's Old Ford Pinto", cost: 1200, speed: 2.2, cargo: 4, category: "car" },
+{ name: "Beater 1980 Honda Civic", cost: 1500, speed: 2.4, cargo: 4, category: "car" },
+{ name: "1990 Honda Civic", cost: 2800, speed: 2.7, cargo: 4, category: "car" },
+{ name: "1942 Ford Coupe (Beat Up)", cost: 4500, speed: 2.4, cargo: 4, category: "car" },
+{ name: "1970 Ford F-150 Pickup", cost: 5200, speed: 2.5, cargo: 8, category: "truck" },
+{ name: "RIB Inflatable Boat", cost: 3800, speed: 2.0, cargo: 4, category: "boat" },
+{ name: "1990s Bayliner Boat", cost: 6500, speed: 2.4, cargo: 5, category: "boat" },
+{ name: "Westsail 28 (Steel/Fiberglass Cutter)", cost: 11000, speed: 1.8, cargo: 10, category: "boat" },
+{ name: "Alberg 30 (Full-Keel Sloop)", cost: 9500, speed: 1.9, cargo: 10, category: "boat" },
+{ name: "Late 1950s Fiberglass Troller w/ Livewell", cost: 13500, speed: 2.0, cargo: 14, category: "boat" },
+{ name: "1940 36ft Wood Troller", cost: 12000, speed: 1.8, cargo: 16, category: "boat" }
+],
+weapons: [
+{ name: "No Weapon", cost: 0, illegal: false, power: 0 },
+{ name: "Pocket Knife", cost: 35, illegal: false, power: 1 },
+{ name: "Pepper Spray / Bear Mace", cost: 45, illegal: false, power: 1 },
+{ name: "Slingshot", cost: 30, illegal: false, power: 1 },
+{ name: "Fishing Claw / Gaff", cost: 60, illegal: false, power: 2 },
+{ name: "Hunting Knife", cost: 90, illegal: false, power: 2 },
+{ name: "Recurve / Compound Bow", cost: 350, illegal: false, power: 3 },
+{ name: "Airsoft Colt 1911 / Glock 17", cost: 140, illegal: false, power: 1 },
+{ name: "Cattle Prod / Taser", cost: 220, illegal: false, power: 2 },
+{ name: "Baton / Brass Knuckles", cost: 80, illegal: true, power: 2 },
+{ name: "Cheap Samurai Sword", cost: 160, illegal: false, power: 3 },
+{ name: "Double Barrel Shotgun", cost: 550, illegal: false, power: 5 },
+{ name: "Colt 1911 (.45 ACP)", cost: 750, illegal: false, power: 4 },
+{ name: "Glock 17 (9mm)", cost: 650, illegal: false, power: 4 },
+{ name: "AR-15 Rifle", cost: 1100, illegal: false, power: 6 },
+{ name: "AK-47 Rifle", cost: 1250, illegal: true, power: 7 }
+],
+jobs: [
+{ id: "odd_jobs", title: "Day Labor / Odd Jobs", pay: 85, hours: 6, energyCost: 28, reqClass: null, grantsClass: "General Laborer", xpNeeded: 3 },
+{ id: "retail", title: "Retail / Restaurant Shift", pay: 95, hours: 6, energyCost: 24, reqClass: null, grantsClass: "Service & Retail Worker", xpNeeded: 3 },
+{ id: "dock", title: "Dock & Cargo Loading", pay: 145, hours: 8, energyCost: 38, reqClass: null, grantsClass: "Dock Worker", xpNeeded: 3 },
+{ id: "fishing", title: "Commercial Fishing / Salvage Run", pay: 210, hours: 8, energyCost: 40, reqBoat: true, grantsClass: "Commercial Fishing Worker", xpNeeded: 3 },
+{ id: "mechanic", title: "Tire, Oil & Garage Shift", pay: 155, hours: 7, energyCost: 30, reqClass: null, grantsClass: "Automotive Technician", xpNeeded: 4 },
+{ id: "oilfield", title: "Oil Field / Quarry Shift", pay: 280, hours: 10, energyCost: 50, reqClass: null, grantsClass: "Heavy Industrial Hand", xpNeeded: 4 },
+{ id: "hunting", title: "Backcountry Hunting / Trapping", pay: 160, hours: 7, energyCost: 35, reqWeaponPower: 2, grantsClass: "Hunter", xpNeeded: 3 },
+{ id: "trade_school", title: "Study / Trade School Class (-$60)", pay: -60, hours: 5, energyCost: 20, reqClass: null, grantsClass: "Certified Tradesman", xpNeeded: 4 }
+]
+};
+let state = null;
+function initCreator() {
+const ageSel = doc_getId("cAgeStage");
+GAME_DB.ages.forEach((a, i) => ageSel.add(new Option(a.label, i)));
+const locSel = doc_getId("cLocation");
+GAME_DB.locations.forEach((l, i) => locSel.add(new Option(l.name + " (" + l.region + ")", i)));
+const facSel = doc_getId("cFaction");
+GAME_DB.factions.forEach(f => facSel.add(new Option(f, f)));
+const clsSel = doc_getId("cClass");
+GAME_DB.classes.forEach(c => clsSel.add(new Option(c, c)));
+const fndSel = doc_getId("cFunds");
+GAME_DB.funds.forEach((f, i) => fndSel.add(new Option(f.label, i)));
+const homSel = doc_getId("cHome");
+GAME_DB.homes.forEach((h, i) => homSel.add(new Option(h.name + (h.cost > 0 ? " ($" + h.cost + ")" : ""), i)));
+const vehSel = doc_getId("cVehicle");
+GAME_DB.vehicles.forEach((v, i) => vehSel.add(new Option(v.name + (v.cost > 0 ? " ($" + v.cost + ")" : ""), i)));
+const wepSel = doc_getId("cWeapon");
+GAME_DB.weapons.forEach((w, i) => wepSel.add(new Option(w.name + (w.cost > 0 ? " ($" + w.cost + ")" : ""), i)));
+ageSel.value = 5; fndSel.value = 2; homSel.value = 13; vehSel.value = 9;
+applyAgeRules();
+}
+function syncAgeStage() {
+const age = parseInt(doc_getId("cExactAge").value) || 18;
+const stageIdx = GAME_DB.ages.findIndex(a => age >= a.min && age <= a.max);
+if (stageIdx !== -1) { doc_getId("cAgeStage").value = stageIdx; applyAgeRules(); }
+}
+function applyAgeRules() {
+const stage = GAME_DB.ages[doc_getId("cAgeStage").value];
+const ageInput = doc_getId("cExactAge");
+let curAge = parseInt(ageInput.value);
+if (curAge < stage.min || curAge > stage.max) ageInput.value = stage.min;
+const clsSel = doc_getId("cClass");
+doc_getId("ageRuleNote").textContent = stage.note;
+if (stage.forceUnclassed) { clsSel.value = "No Experience (Unclassed)"; clsSel.disabled = true; } else { clsSel.disabled = false; }
+}
+function startGame() {
+const ageStage = GAME_DB.ages[doc_getId("cAgeStage").value];
+const loc = GAME_DB.locations[doc_getId("cLocation").value];
+const fundObj = GAME_DB.funds[doc_getId("cFunds").value];
+const homeObj = GAME_DB.homes[doc_getId("cHome").value];
+const vehObj = GAME_DB.vehicles[doc_getId("cVehicle").value];
+const wepObj = GAME_DB.weapons[doc_getId("cWeapon").value];
+const startClass = doc_getId("cClass").value;
+let initialHeat = 0; let statuses = [];
+if (wepObj.power >= 4 && loc.gunLaw === "strict") { initialHeat += 25; statuses.push("Unregistered Firearm (" + wepObj.name + ")"); }
+if (wepObj.illegal && loc.gunLaw !== "wartime") { initialHeat += 30; statuses.push("Contraband Weapon (" + wepObj.name + ")"); }
+state = {
+name: doc_getId("cName").value.trim() || "Survivor",
+age: parseInt(doc_getId("cExactAge").value),
+ageStage: ageStage.label,
+location: loc,
+faction: doc_getId("cFaction").value,
+build: doc_getId("cBuild").value,
+style: doc_getId("cStyle").value,
+hair: doc_getId("cHair").value,
+hairColor: doc_getId("cHairColor").value,
+eyes: doc_getId("cEyes").value,
+piercings: doc_getId("cPiercings").value,
+cash: fundObj.amount,
+home: Object.assign({}, homeObj),
+vehicle: Object.assign({}, vehObj),
+weapon: Object.assign({}, wepObj),
+classes: startClass === "No Experience (Unclassed)" ? [] : [startClass],
+classXp: {},
+statuses: statuses,
+heat: initialHeat,
+day: 1,
+hour: 8,
+needs: { energy: 90, hunger: 85, health: 100, morale: 80 }
+};
+populateGameMenus();
+doc_getId("creatorScreen").classList.add("hidden");
+doc_getId("gameScreen").classList.remove("hidden");
+logEvent("Started Second Life in <b>" + state.location.name + "</b> at age " + state.age + ". Shelter: " + state.home.name + ".", "good");
+if (initialHeat > 0) logEvent("Warning: Carrying " + state.weapon.name + " in " + state.location.name + " violates local laws (+" + initialHeat + " Heat).", "bad");
+updateUI();
+}
+function populateGameMenus() {
+// Jobs
+const jobDiv = doc_getId("jobList");
+jobDiv.innerHTML = "";
+GAME_DB.jobs.forEach(j => {
+const btn = document.createElement("button");
+const payText = j.pay >= 0 ? "+$" + Math.round(j.pay * state.location.wageMult) : "-$" + Math.abs(j.pay);
+btn.innerHTML = j.title + '<br><span style="font-size:11px; color:var(--muted);">' + payText + " | " + j.hours + "h | -" + j.energyCost + " Energy</span>";
+btn.onclick = () => workJob(j);
+jobDiv.appendChild(btn);
+});
+const vSel = doc_getId("buyVehicleSelect"); vSel.innerHTML = "";
+GAME_DB.vehicles.forEach((v, i) => { if (v.cost > 0) vSel.add(new Option(v.name + " — $" + v.cost, i)); });
+const hSel = doc_getId("buyHomeSelect"); hSel.innerHTML = "";
+GAME_DB.homes.forEach((h, i) => { if (h.cost > 0) hSel.add(new Option(h.name + " — $" + h.cost + " (Upkeep $" + h.upkeep + "/wk)", i)); });
+const wSel = doc_getId("buyWeaponSelect"); wSel.innerHTML = "";
+GAME_DB.weapons.forEach((w, i) => { if (w.cost > 0) wSel.add(new Option(w.name + " — $" + w.cost, i)); });
+const tSel = doc_getId("travelSelect"); tSel.innerHTML = "";
+GAME_DB.locations.forEach((l, i) => tSel.add(new Option(l.name + " (" + l.region + " | Gun Law: " + l.gunLaw + ")", i)));
+}
+function advanceTime(hours) {
+state.hour += hours;
+while (state.hour >= 24) {
+state.hour -= 24; state.day += 1;
+if (state.day % 7 === 0 && state.home.upkeep > 0) {
+state.cash -= state.home.upkeep;
+logEvent("Paid weekly property upkeep/rent of $" + state.home.upkeep + " for " + state.home.name + ".");
+}
+if (state.day % 365 === 0) { state.age += 1; logEvent("Happy Birthday! You are now " + state.age + " years old.", "good"); }
+}
+state.needs.hunger = Math.max(0, state.needs.hunger - hours * 2.5);
+state.needs.energy = Math.max(0, state.needs.energy - hours * 1.5);
+if (state.needs.hunger === 0) { state.needs.health = Math.max(0, state.needs.health - hours * 2); logEvent("Starving! Your health is dropping.", "bad"); }
+if (state.heat >= 50 && Math.random() < (state.heat / 150)) {
+const fine = Math.min(state.cash, 400 + state.heat * 10);
+state.cash -= fine; state.heat = Math.max(0, state.heat - 35); state.needs.morale = Math.max(0, state.needs.morale - 20);
+if (!state.statuses.includes("Criminal Record")) state.statuses.push("Criminal Record");
+logEvent("CONSEQUENCE: Local authorities detained you! Fined $" + fine + " and logged a Criminal Record.", "bad");
+}
+}
+function doAction(type) {
+if (type === "sleep") {
+const gain = Math.round(55 * state.home.restBonus);
+state.needs.energy = Math.min(100, state.needs.energy + gain);
+state.needs.health = Math.min(100, state.needs.health + 8);
+advanceTime(8); logEvent("Slept in " + state.home.name + " (+" + gain + " Energy).");
+} else if (type === "eatCheap") {
+if (state.cash < 12) return logEvent("Not enough cash for a meal.", "bad");
+state.cash -= 12; state.needs.hunger = Math.min(100, state.needs.hunger + 35); advanceTime(1); logEvent("Ate a cheap street/grocery meal (-$12, +35 Hunger).");
+} else if (type === "eatGood") {
+if (state.cash < 30) return logEvent("Not enough cash for a hearty meal.", "bad");
+state.cash -= 30; state.needs.hunger = Math.min(100, state.needs.hunger + 65); state.needs.morale = Math.min(100, state.needs.morale + 10); advanceTime(1); logEvent("Had a hot diner/home-cooked meal (-$30, +65 Hunger, +10 Morale).");
+} else if (type === "exercise") {
+if (state.needs.energy < 20) return logEvent("Too exhausted to train.", "bad");
+state.needs.energy -= 20; state.needs.health = Math.min(100, state.needs.health + 6); state.needs.morale = Math.min(100, state.needs.morale + 5); advanceTime(2); logEvent("Trained hard (+6 Health, +5 Morale).");
+} else if (type === "relax") {
+state.needs.morale = Math.min(100, state.needs.morale + 18); advanceTime(2); logEvent("Took time to unwind (+18 Morale).");
+} else if (type === "maintain") {
+if (state.cash < 25) return logEvent("Need $25 for parts and supplies.", "bad");
+state.cash -= 25; state.needs.morale = Math.min(100, state.needs.morale + 6); advanceTime(3); logEvent("Performed maintenance on " + state.vehicle.name + " and " + state.home.name + " (-$25).");
+} else if (type === "doctor") {
+if (state.cash < 250) return logEvent("Clinic visit requires $250.", "bad");
+state.cash -= 250; state.needs.health = 100; advanceTime(3); logEvent("Visited local clinic and treated injuries (-$250, Health restored).", "good");
+}
+updateUI();
+}
+function workJob(job) {
+if (state.needs.energy < job.energyCost) return logEvent("You are too exhausted for this shift. Get some sleep first.", "bad");
+if (job.reqBoat && state.vehicle.category !== "boat" && state.home.type !== "boat") return logEvent("Requires owning a boat or vessel!", "bad");
+if (job.reqWeaponPower && state.weapon.power < job.reqWeaponPower) return logEvent("Requires a hunting weapon (bow, knife, or firearm)!", "bad");
+if (job.pay < 0 && state.cash < Math.abs(job.pay)) return logEvent("Not enough cash to pay tuition/fees.", "bad");
+const actualPay = job.pay >= 0 ? Math.round(job.pay * state.location.wageMult) : job.pay;
+state.cash += actualPay;
+state.needs.energy = Math.max(0, state.needs.energy - job.energyCost);
+state.needs.morale = Math.max(0, state.needs.morale - 4);
+advanceTime(job.hours);
+state.classXp[job.grantsClass] = (state.classXp[job.grantsClass] || 0) + 1;
+let earnedMsg = "";
+if (state.classXp[job.grantsClass] >= job.xpNeeded && !state.classes.includes(job.grantsClass)) {
+state.classes.push(job.grantsClass);
+earnedMsg = " <b>[NEW CLASS EARNED: " + job.grantsClass + "!]</b>";
+}
+logEvent("Completed <b>" + job.title + "</b> (" + (actualPay >= 0 ? "+$" + actualPay : "-$" + Math.abs(actualPay)) + ")." + earnedMsg, "good");
+updateUI();
+}
+function buyAsset(kind) {
+if (kind === "vehicle") {
+const v = GAME_DB.vehicles[doc_getId("buyVehicleSelect").value];
+if (state.cash < v.cost) return logEvent("Need $" + v.cost + " for " + v.name + ".", "bad");
+state.cash -= v.cost; state.vehicle = Object.assign({}, v);
+logEvent("Purchased <b>" + v.name + "</b> for $" + v.cost + ".", "good");
+} else if (kind === "home") {
+const h = GAME_DB.homes[doc_getId("buyHomeSelect").value];
+if (state.cash < h.cost) return logEvent("Need $" + h.cost + " for " + h.name + ".", "bad");
+state.cash -= h.cost; state.home = Object.assign({}, h);
+logEvent("Acquired <b>" + h.name + "</b> for $" + h.cost + ".", "good");
+} else if (kind === "weapon") {
+const w = GAME_DB.weapons[doc_getId("buyWeaponSelect").value];
+if (state.cash < w.cost) return logEvent("Need $" + w.cost + " for " + w.name + ".", "bad");
+state.cash -= w.cost; state.weapon = Object.assign({}, w);
+if ((w.illegal || (w.power >= 4 && state.location.gunLaw === "strict")) && state.location.gunLaw !== "wartime") {
+state.heat += 25; logEvent("Acquired <b>" + w.name + "</b> illegally in " + state.location.name + " (+25 Legal Heat).", "bad");
+} else { logEvent("Purchased <b>" + w.name + "</b> for $" + w.cost + ".", "good"); }
+}
+updateUI();
+}
+function travelCountry() {
+if (state.cash < 1200) return logEvent("International relocation requires $1,200.", "bad");
+const dest = GAME_DB.locations[doc_getId("travelSelect").value];
+state.cash -= 1200; state.location = dest; advanceTime(24);
+logEvent("Relocated to <b>" + dest.name + "</b> (-$1,200). Local wage multiplier: " + dest.wageMult + "x.", "good");
+updateUI();
+}
+function doCrime(kind) {
+if (kind === "petty") {
+if (state.needs.energy < 20) return logEvent("Too tired to pull a job.", "bad");
+state.needs.energy -= 20;
+const loot = 150 + Math.floor(Math.random() * 250);
+state.cash += loot; state.heat += 20;
+state.classXp["Petty Criminal"] = (state.classXp["Petty Criminal"] || 0) + 1;
+if (state.classXp["Petty Criminal"] >= 3 && !state.classes.includes("Petty Criminal")) state.classes.push("Petty Criminal");
+advanceTime(4); logEvent("Pulled a petty theft hustle (+$" + loot + ", +20 Legal Heat).", "bad");
+} else if (kind === "smuggle") {
+if (state.vehicle.category === "none") return logEvent("You need a vehicle or boat to run contraband!", "bad");
+const loot = 1200; state.cash += loot; state.heat += 40; advanceTime(8);
+logEvent("Smuggled contraband using your " + state.vehicle.name + " (+$" + loot + ", +40 Legal Heat).", "bad");
+} else if (kind === "layLow") {
+if (state.cash < 500) return logEvent("Need $500 to pay off contacts and lay low.", "bad");
+state.cash -= 500; state.heat = Math.max(0, state.heat - 35); advanceTime(12);
+logEvent("Laid low and cleared heat (-$500, -35 Heat).");
+}
+updateUI();
+}
+function updateUI() {
+doc_getId("hudName").textContent = state.name.toUpperCase();
+doc_getId("hudMeta").textContent = "Age " + state.age + " | " + state.location.name + " | Faction: " + state.faction + " | Weapon: " + state.weapon.name;
+const period = state.hour < 6 ? "Night" : state.hour < 12 ? "Morning" : state.hour < 18 ? "Afternoon" : "Evening";
+doc_getId("hudClock").textContent = "Day " + state.day + " — " + String(state.hour).padStart(2, "0") + ":00 (" + period + ")";
+doc_getId("hudCash").textContent = "$" + state.cash.toLocaleString() + " USD";
+doc_getId("sceneCaption").textContent = "Home: " + state.home.name + " | Vehicle: " + state.vehicle.name;
+const needsCfg = [
+{ key: "energy", label: "ENERGY", color: "#58a6ff" },
+{ key: "hunger", label: "HUNGER", color: "#f0a830" },
+{ key: "health", label: "HEALTH", color: "#3fb950" },
+{ key: "morale", label: "MORALE", color: "#bc8cff" }
+];
+doc_getId("needsContainer").innerHTML = needsCfg.map(n => '<div class="stat-row"><div class="stat-label"><span>' + n.label + '</span><span>' + Math.round(state.needs[n.key]) + '%</span></div><div class="bar-bg"><div class="bar-fill" style="width:' + state.needs[n.key] + '%; background:' + n.color + ';"></div></div></div>').join("");
+doc_getId("classTags").innerHTML = state.classes.length ? state.classes.map(c => '<span class="tag earned">' + c + '</span>').join("") : '<span class="tag">No Experience (Unclassed)</span>';
+let sHtml = '<span class="tag ' + (state.heat > 0 ? "wanted" : "") + '">Legal Heat: ' + state.heat + '%</span>';
+state.statuses.forEach(st => { sHtml += '<span class="tag wanted">' + st + '</span>'; });
+doc_getId("statusTags").innerHTML = sHtml;
+drawPixelScene();
+}
+function drawPixelScene() {
+const canvas = doc_getId("pixelCanvas");
+const ctx = canvas.getContext("2d");
+const w = canvas.width, h = canvas.height;
+const isNight = state.hour < 6 || state.hour >= 19;
+const isSunset = state.hour >= 17 && state.hour < 19;
+ctx.fillStyle = isNight ? "#0d1321" : isSunset ? "#b55239" : "#4a8fe7";
+ctx.fillRect(0, 0, w, h);
+ctx.fillStyle = isNight ? "#e6edf3" : "#ffd166";
+ctx.fillRect(isNight ? 380 : 60, 28, 24, 24);
+const isBoat = state.home.type === "boat" || state.vehicle.category === "boat";
+if (isBoat) {
+ctx.fillStyle = isNight ? "#102a43" : "#1d6fa5"; ctx.fillRect(0, 145, w, 75);
+ctx.fillStyle = isNight ? "#243b53" : "#62b6cb";
+for (let x = 10; x < w; x += 40) ctx.fillRect(x, 160, 18, 4);
+} else {
+ctx.fillStyle = state.home.type === "rural" ? "#2d4c2b" : "#3a3f47"; ctx.fillRect(0, 155, w, 65);
+ctx.fillStyle = "#22252a"; ctx.fillRect(0, 180, w, 30);
+}
+if (state.home.type !== "street" && state.home.type !== "boat") {
+ctx.fillStyle = "#5c4033"; ctx.fillRect(30, 95, 95, 65);
+ctx.fillStyle = "#3b261d"; ctx.fillRect(22, 80, 111, 18);
+ctx.fillStyle = isNight ? "#ffd166" : "#8ecae6"; ctx.fillRect(50, 112, 20, 20);
+}
+if (state.vehicle.category === "boat" || state.home.type === "boat") {
+ctx.fillStyle = "#d9d9d9"; ctx.fillRect(270, 130, 130, 22);
+ctx.fillStyle = "#8d5524"; ctx.fillRect(300, 112, 55, 18);
+ctx.fillStyle = "#f4f1de"; ctx.fillRect(332, 60, 4, 55);
+} else if (state.vehicle.category === "car" || state.vehicle.category === "truck") {
+ctx.fillStyle = "#c1121f"; ctx.fillRect(290, 152, 95, 24); ctx.fillRect(310, 136, 52, 18);
+ctx.fillStyle = "#111"; ctx.fillRect(304, 172, 16, 16); ctx.fillRect(356, 172, 16, 16);
+} else if (state.vehicle.category === "moto" || state.vehicle.category === "light") {
+ctx.fillStyle = "#e07a5f"; ctx.fillRect(315, 162, 45, 12);
+ctx.fillStyle = "#111"; ctx.fillRect(312, 172, 14, 14); ctx.fillRect(348, 172, 14, 14);
+}
+const px = 195, py = isBoat ? 112 : 128;
+ctx.fillStyle = "#2b2d42"; ctx.fillRect(px + 4, py + 28, 6, 18); ctx.fillRect(px + 14, py + 28, 6, 18);
+const wide = state.build.includes("Heavy") || state.build.includes("Large");
+ctx.fillStyle = state.style.includes("Mafia") ? "#1a1a1d" : state.style.includes("Hunters") ? "#588157" : "#457b9d";
+ctx.fillRect(wide ? px : px + 2, py + 12, wide ? 24 : 20, 18);
+ctx.fillStyle = "#f1c27d"; ctx.fillRect(px + 5, py, 14, 12);
+ctx.fillStyle = state.hairColor; ctx.fillRect(px + 4, py - 3, 16, 5);
+}
+function logEvent(msg, tone) {
+const box = doc_getId("logBox");
+const cls = tone === "bad" ? "log-bad" : tone === "good" ? "log-good" : "";
+const entry = document.createElement("div");
+entry.className = "log-entry";
+entry.innerHTML = '<span class="log-time">[Day ' + state.day + ", " + String(state.hour).padStart(2, "0") + ':00]</span> <span class="' + cls + '">' + msg + "</span>";
+box.prepend(entry);
+}
+function switchTab(tabId, btn) {
+document.querySelectorAll(".tab-content").forEach(el => el.classList.add("hidden"));
+document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
+doc_getId(tabId).classList.remove("hidden");
+btn.classList.add("active");
+}
+function resetToCreator() {
+doc_getId("gameScreen").classList.add("hidden");
+doc_getId("creatorScreen").classList.remove("hidden");
+}
+initCreator();
+__SCRIPT_CLOSE__
+</body>
+</html>`;
+
+// ============================================================================
+// PATCHER STATE
+// ============================================================================
+const appState = {
+  sourceFileName: "",
+  sourceHtml: "",
+  manifest: null,
+  manifestRaw: "",
+  enabledSteps: {},
+  stepFilter: "all",
+  lastEvaluations: [],
+  patchedHtml: "",
+  validationPassed: false,
+  diagnostics: []
+};
+
+// ============================================================================
+// UTILITY & MATCHING ENGINE
+// ============================================================================
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function normalizeLf(str) {
+  return String(str || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+}
+
+function lineNumberAt(text, index) {
+  if (index < 0) return 1;
+  return text.slice(0, index).split("\n").length;
+}
+
+function buildFlexibleWhitespaceRegex(target) {
+  const parts = normalizeLf(target).trim().split(/\s+/);
+  const pattern = parts.map(escapeRegex).join("\\s+");
+  return new RegExp(pattern, "g");
+}
+
+function findAnchorMatch(source, step) {
+  const normSource = normalizeLf(source);
+  const op = step.op || "insertAfter";
+  const target = normalizeLf(step.target || "");
+
+  if (!target) {
+    return { status: "missing", reason: "Empty target anchor in manifest step.", matches: [] };
+  }
+
+  // 1. Check if already applied
+  const markers = Array.isArray(step.checkApplied)
+    ? step.checkApplied
+    : (step.checkApplied ? [step.checkApplied] : []);
+  if (markers.length > 0 && markers.every(m => normSource.includes(normalizeLf(m)))) {
+    return { status: "applied", reason: "All checkApplied markers are already present in the file.", matches: [] };
+  }
+
+  // 2. Regex mode
+  if (op === "regexReplace") {
+    try {
+      const rx = new RegExp(step.target, "g");
+      const matches = [];
+      let m;
+      while ((m = rx.exec(normSource)) !== null) {
+        matches.push({ start: m.index, end: m.index + m[0].length, text: m[0], line: lineNumberAt(normSource, m.index) });
+        if (m[0].length === 0) break;
+      }
+      if (matches.length === 1) {
+        return { status: "ready", mode: "regex", matches: matches, reason: "Regex matched uniquely at line " + matches[0].line + "." };
+      }
+      if (matches.length > 1) {
+        return { status: "ambiguous", matches: matches, reason: "Regex matched " + matches.length + " locations (lines " + matches.map(x => x.line).join(", ") + ")." };
+      }
+      return { status: "missing", matches: [], reason: "Regex pattern did not match target HTML." };
+    } catch (err) {
+      return { status: "missing", matches: [], reason: "Invalid regex in manifest: " + err.message };
+    }
+  }
+
+  // 3. Exact substring match
+  const exactMatches = [];
+  let idx = normSource.indexOf(target);
+  while (idx !== -1) {
+    exactMatches.push({ start: idx, end: idx + target.length, text: target, line: lineNumberAt(normSource, idx) });
+    idx = normSource.indexOf(target, idx + target.length);
+  }
+  if (exactMatches.length === 1) {
+    return { status: "ready", mode: "exact", matches: exactMatches, reason: "Exact anchor match at line " + exactMatches[0].line + "." };
+  }
+  if (exactMatches.length > 1) {
+    return { status: "ambiguous", matches: exactMatches, reason: "Exact anchor matched " + exactMatches.length + " locations (lines " + exactMatches.map(x => x.line).join(", ") + ")." };
+  }
+
+  // 4. Whitespace-tolerant fallback match
+  const flexRx = buildFlexibleWhitespaceRegex(target);
+  const flexMatches = [];
+  let fm;
+  while ((fm = flexRx.exec(normSource)) !== null) {
+    flexMatches.push({ start: fm.index, end: fm.index + fm[0].length, text: fm[0], line: lineNumberAt(normSource, fm.index) });
+    if (fm[0].length === 0) break;
+  }
+  if (flexMatches.length === 1) {
+    return { status: "ready", mode: "whitespace-flexible", matches: flexMatches, reason: "Matched via whitespace normalization at line " + flexMatches[0].line + "." };
+  }
+  if (flexMatches.length > 1) {
+    return { status: "ambiguous", matches: flexMatches, reason: "Flexible whitespace matched " + flexMatches.length + " locations." };
+  }
+
+  return { status: "missing", matches: [], reason: "Target anchor was not found in the loaded HTML file." };
+}
+
+function applySingleStep(source, step) {
+  const match = findAnchorMatch(source, step);
+  if (match.status !== "ready" || match.matches.length !== 1) {
+    return { output: source, applied: false, match: match };
+  }
+  const m = match.matches[0];
+  const norm = normalizeLf(source);
+  const content = normalizeLf(step.content || "");
+  let updated = norm;
+
+  if (step.op === "insertBefore") {
+    updated = norm.slice(0, m.start) + content + norm.slice(m.start);
+  } else if (step.op === "insertAfter") {
+    updated = norm.slice(0, m.end) + content + norm.slice(m.end);
+  } else if (step.op === "replace" || step.op === "regexReplace") {
+    updated = norm.slice(0, m.start) + content + norm.slice(m.end);
+  } else if (step.op === "appendTo") {
+    updated = norm.slice(0, m.end) + content + norm.slice(m.end);
+  }
+
+  return { output: updated, applied: true, match: match };
+}
+
+function hydrateEmbeddedStrings(str) {
+  return String(str || "")
+    .replace(/doc_getId/g, "document." + "getElementById")
+    .replace(/__SCRIPT_OPEN__/g, "<" + "script>")
+    .replace(/__SCRIPT_CLOSE__/g, "<" + "/script>");
+}
+
+function hydrateManifestObj(rawManifest) {
+  const clone = JSON.parse(JSON.stringify(rawManifest));
+  if (Array.isArray(clone.steps)) {
+    clone.steps.forEach(s => {
+      if (s.target) s.target = hydrateEmbeddedStrings(s.target);
+      if (s.content) s.content = hydrateEmbeddedStrings(s.content);
+    });
+  }
+  return clone;
+}
+
+// ============================================================================
+// JAVASCRIPT SYNTAX & HTML INTEGRITY VALIDATOR
+// ============================================================================
+function extractScriptBlocks(html) {
+  const blocks = [];
+  const openTag = "<" + "script";
+  const closeTag = "<" + "/script>";
+  const rx = new RegExp(openTag + "\\b[^>]*>([\\s\\S]*?)" + closeTag.replace("/", "\\/"), "gi");
+  let m;
+  while ((m = rx.exec(html)) !== null) {
+    blocks.push({ content: m[1], index: m.index, line: lineNumberAt(html, m.index) });
+  }
+  return blocks;
+}
+
+function findSyntaxErrorLine(scriptCode) {
+  const lines = scriptCode.split("\n");
+  try {
+    new Function(scriptCode);
+    return null;
+  } catch (err) {
+    return { message: err.message, totalLines: lines.length };
+  }
+}
+
+function validateHtmlBundle(html) {
+  const diags = [];
+  let allPassed = true;
+
+  // 1. Basic HTML structure
+  const hasHtml = /<html[\s>]/i.test(html) && /<\/html>/i.test(html);
+  const hasBody = /<body[\s>]/i.test(html) && /<\/body>/i.test(html);
+  if (hasHtml && hasBody) {
+    diags.push({ name: "HTML Document Envelope", ok: true, detail: "<html> and <body> tags balanced" });
+  } else {
+    allPassed = false;
+    diags.push({ name: "HTML Document Envelope", ok: false, detail: "Missing closing <html> or <body> tag" });
+  }
+
+  // 2. Script blocks syntax check via native JS parser (new Function)
+  const scripts = extractScriptBlocks(html);
+  if (scripts.length === 0) {
+    allPassed = false;
+    diags.push({ name: "JavaScript Script Extraction", ok: false, detail: "No inline script block found in HTML" });
+  } else {
+    let scriptErrors = [];
+    scripts.forEach((blk, idx) => {
+      const err = findSyntaxErrorLine(blk.content);
+      if (err) {
+        scriptErrors.push("Script #" + (idx + 1) + " (line " + blk.line + "): " + err.message);
+      }
+    });
+    if (scriptErrors.length === 0) {
+      const totalScriptLines = scripts.reduce((sum, b) => sum + b.content.split("\n").length, 0);
+      diags.push({ name: "JavaScript Syntax Parser", ok: true, detail: "Valid syntax across " + scripts.length + " block(s), " + totalScriptLines + " lines" });
+    } else {
+      allPassed = false;
+      diags.push({ name: "JavaScript Syntax Parser", ok: false, detail: scriptErrors.join(" | ") });
+    }
+  }
+
+  // 3. Inline event handlers cross-check
+  const combinedJs = scripts.map(b => b.content).join("\n");
+  const handlerNames = new Set();
+  const handlerRx = /\bon(?:click|change|input)=["']\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/gi;
+  let hm;
+  while ((hm = handlerRx.exec(html)) !== null) {
+    handlerNames.add(hm[1]);
+  }
+  const missingHandlers = [];
+  handlerNames.forEach(fnName => {
+    const declRx = new RegExp("function\\s+" + escapeRegex(fnName) + "\\s*\\(");
+    if (!declRx.test(combinedJs)) {
+      missingHandlers.push(fnName + "()");
+    }
+  });
+  if (missingHandlers.length === 0) {
+    diags.push({ name: "Inline Event Handler Targets", ok: true, detail: handlerNames.size + " handler function(s) verified in script" });
+  } else {
+    allPassed = false;
+    diags.push({ name: "Inline Event Handler Targets", ok: false, detail: "Undefined handler(s): " + missingHandlers.join(", ") });
+  }
+
+  // 4. DOM ID target check
+  const htmlIds = new Set();
+  const idDefRx = /\bid=["']([^"']+)["']/gi;
+  let im;
+  while ((im = idDefRx.exec(html)) !== null) {
+    htmlIds.add(im[1]);
+  }
+  const missingIds = [];
+  const getByIdRx = /document\.getElementById\(\s*["']([^"']+)["']\s*\)/g;
+  let gm;
+  const checkedIds = new Set();
+  while ((gm = getByIdRx.exec(combinedJs)) !== null) {
+    const targetId = gm[1];
+    if (!checkedIds.has(targetId)) {
+      checkedIds.add(targetId);
+      if (!htmlIds.has(targetId)) missingIds.push("#" + targetId);
+    }
+  }
+  if (missingIds.length === 0) {
+    diags.push({ name: "DOM getElementById() Targets", ok: true, detail: checkedIds.size + " DOM element ID(s) verified in HTML" });
+  } else {
+    allPassed = false;
+    diags.push({ name: "DOM getElementById() Targets", ok: false, detail: "Missing DOM IDs: " + missingIds.join(", ") });
+  }
+
+  return { passed: allPassed, diagnostics: diags };
+}
+
+// ============================================================================
+// CORE EVALUATION, APPLICATION & UI RENDERING
+// ============================================================================
+function evaluateAndRender() {
+  const hasSource = appState.sourceHtml.trim().length > 0;
+  const hasManifest = Boolean(appState.manifest && Array.isArray(appState.manifest.steps));
+
+  // Source summary metrics
+  const fileNameEl = document.getElementById("metricFileName");
+  const fileMetaEl = document.getElementById("metricFileMeta");
+  const sourceChipEl = document.getElementById("sourceHealthChip");
+  const sourceNoticeEl = document.getElementById("sourceNotice");
+
+  if (!hasSource) {
+    if (fileNameEl) fileNameEl.textContent = "No file loaded";
+    if (fileMetaEl) fileMetaEl.textContent = "Load local index.html";
+    if (sourceChipEl) { sourceChipEl.textContent = "Empty"; sourceChipEl.className = "status-chip chip-neutral"; }
+    if (sourceNoticeEl) sourceNoticeEl.classList.add("is-hidden");
+  } else {
+    const lineCount = normalizeLf(appState.sourceHtml).split("\n").length;
+    const kb = (appState.sourceHtml.length / 1024).toFixed(1);
+    const inputCheck = validateHtmlBundle(appState.sourceHtml);
+    const jsDiag = inputCheck.diagnostics.find(d => d.name === "JavaScript Syntax Parser");
+    const inputValid = jsDiag ? jsDiag.ok : false;
+
+    if (fileNameEl) fileNameEl.textContent = appState.sourceFileName || "Pasted HTML";
+    if (fileMetaEl) {
+      fileMetaEl.textContent = lineCount + " lines · " + kb + " KB";
+      fileMetaEl.className = "metric-sub " + (inputValid ? "is-good" : "is-warn");
+    }
+    if (sourceChipEl) {
+      sourceChipEl.textContent = inputValid ? "Source JS Valid" : "Source JS Warning";
+      sourceChipEl.className = "status-chip " + (inputValid ? "chip-applied" : "chip-warn");
+    }
+    if (sourceNoticeEl) {
+      sourceNoticeEl.classList.remove("is-hidden");
+      if (inputValid) {
+        sourceNoticeEl.className = "notice-bar is-good";
+        sourceNoticeEl.textContent = "Source file loaded cleanly (" + lineCount + " lines). Existing script syntax passed pre-patch check.";
+      } else {
+        sourceNoticeEl.className = "notice-bar is-warn";
+        sourceNoticeEl.textContent = "Heads up: The loaded source HTML has an existing script syntax issue (" + (jsDiag ? jsDiag.detail : "parse error") + "). Check whether your file had copy-paste artifacts before patching.";
+      }
+    }
+  }
+
+  // Manifest summary metrics
+  const manNameEl = document.getElementById("metricManifestName");
+  const manMetaEl = document.getElementById("metricManifestMeta");
+  const manChipEl = document.getElementById("manifestStatusChip");
+
+  if (!hasManifest) {
+    if (manNameEl) manNameEl.textContent = "None selected";
+    if (manMetaEl) manMetaEl.textContent = "Upload or paste JSON manifest (v1.0+)";
+    if (manChipEl) { manChipEl.textContent = "Not loaded"; manChipEl.className = "status-chip chip-neutral"; }
+  } else {
+    if (manNameEl) manNameEl.textContent = appState.manifest.name || appState.manifest.id || "Custom Manifest";
+    if (manMetaEl) manMetaEl.textContent = appState.manifest.steps.length + " patch steps · " + (appState.manifest.targetVersion || "Custom");
+    if (manChipEl) { manChipEl.textContent = appState.manifest.steps.length + " Steps"; manChipEl.className = "status-chip chip-ready"; }
+  }
+
+  // Evaluate each step sequentially on a working buffer
+  const evaluations = [];
+  let workingHtml = normalizeLf(appState.sourceHtml);
+
+  if (hasManifest) {
+    appState.manifest.steps.forEach((step, idx) => {
+      if (!(step.id in appState.enabledSteps)) {
+        appState.enabledSteps[step.id] = true;
+      }
+      const checked = Boolean(appState.enabledSteps[step.id]);
+      let matchInfo;
+      if (!hasSource) {
+        matchInfo = { status: "pending", reason: "Load a target HTML file to evaluate anchor.", matches: [] };
+      } else if (checked) {
+        const res = applySingleStep(workingHtml, step);
+        matchInfo = res.match;
+        if (res.applied) workingHtml = res.output;
+      } else {
+        matchInfo = findAnchorMatch(workingHtml, step);
+      }
+      evaluations.push({ index: idx, step: step, checked: checked, match: matchInfo });
+    });
+  }
+
+  appState.lastEvaluations = evaluations;
+  appState.patchedHtml = hasSource ? workingHtml : "";
+
+  // Update match metrics
+  const readyCount = evaluations.filter(e => e.match.status === "ready").length;
+  const appliedCount = evaluations.filter(e => e.match.status === "applied").length;
+  const issueCount = evaluations.filter(e => e.match.status === "missing" || e.match.status === "ambiguous").length;
+
+  const matchCountEl = document.getElementById("metricMatchCount");
+  const matchMetaEl = document.getElementById("metricMatchMeta");
+  if (matchCountEl && matchMetaEl) {
+    if (!hasSource || !hasManifest) {
+      matchCountEl.textContent = "0 / " + (hasManifest ? evaluations.length : 0);
+      matchMetaEl.textContent = "Load file & manifest to match";
+      matchMetaEl.className = "metric-sub";
+    } else {
+      matchCountEl.textContent = (readyCount + appliedCount) + " / " + evaluations.length;
+      matchMetaEl.textContent = readyCount + " ready · " + appliedCount + " applied · " + issueCount + " issues";
+      matchMetaEl.className = "metric-sub " + (issueCount > 0 ? "is-warn" : "is-good");
+    }
+  }
+
+  renderStepList(evaluations, hasSource, hasManifest);
+  runPatchAndValidate();
+}
+
+function renderStepList(evaluations, hasSource, hasManifest) {
+  const container = document.getElementById("stepPreviewContainer");
+  if (!container) return;
+
+  if (!hasManifest) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-state-title">Waiting for target HTML and patch manifest</div><div>Load your local <code>index.html</code> on the left and upload or paste a JSON patch manifest (v1.0+) to preview every anchor match.</div></div>`;
+    return;
+  }
+
+  const filtered = evaluations.filter(item => {
+    if (appState.stepFilter === "ready") return item.match.status === "ready";
+    if (appState.stepFilter === "applied") return item.match.status === "applied";
+    if (appState.stepFilter === "issue") return item.match.status === "missing" || item.match.status === "ambiguous";
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-state-title">No steps match this filter</div><div>Switch back to <strong>All</strong> to view every step in the manifest.</div></div>`;
+    return;
+  }
+
+  container.innerHTML = filtered.map(item => {
+    const st = item.step;
+    const status = item.match.status;
+    let cardCls = "step-card";
+    let chipHtml = `<span class="status-chip chip-neutral">Pending</span>`;
+
+    if (status === "ready") {
+      cardCls += " is-ready";
+      chipHtml = `<span class="status-chip chip-ready">Ready · Line ${item.match.matches[0].line}</span>`;
+    } else if (status === "applied") {
+      cardCls += " is-applied";
+      chipHtml = `<span class="status-chip chip-applied">Already Applied</span>`;
+    } else if (status === "ambiguous") {
+      cardCls += " is-error";
+      chipHtml = `<span class="status-chip chip-warn">Ambiguous</span>`;
+    } else if (status === "missing") {
+      cardCls += " is-error";
+      chipHtml = `<span class="status-chip chip-error">Anchor Missing</span>`;
+    }
+    if (!item.checked) cardCls += " is-disabled";
+
+    const disabledAttr = (status === "applied" || !hasSource) ? "disabled" : "";
+    const checkedAttr = item.checked ? "checked" : "";
+
+    return `<div class="${cardCls}">
+      <div class="step-top">
+        <div class="step-check-wrap">
+          <input type="checkbox" class="step-checkbox" aria-label="Toggle step ${escapeHtml(st.title)}" ${checkedAttr} ${disabledAttr} onchange="toggleStep('${escapeHtml(st.id)}', this.checked)">
+          <div>
+            <div class="step-title">${item.index + 1}. ${escapeHtml(st.title)}</div>
+            <div class="step-desc">${escapeHtml(st.description || "")}</div>
+            <div class="step-desc" style="color: var(--on-surface); margin-top: var(--space-xs);">${escapeHtml(item.match.reason)}</div>
+          </div>
+        </div>
+        <div class="step-badges">
+          <span class="status-chip chip-neutral">${escapeHtml((st.category || "patch").toUpperCase())}</span>
+          <span class="status-chip chip-neutral">${escapeHtml(st.op || "insertAfter")}</span>
+          ${chipHtml}
+        </div>
+      </div>
+      <details class="code-disclosure">
+        <summary>Preview anchor &amp; injected code</summary>
+        <div class="code-diff-grid">
+          <div>
+            <div class="data-label" style="margin-bottom:var(--space-xs);">Target Anchor</div>
+            <pre class="code-box">${escapeHtml(st.target || "")}</pre>
+          </div>
+          <div>
+            <div class="data-label" style="margin-bottom:var(--space-xs);">Patch Content</div>
+            <pre class="code-box">${escapeHtml(st.content || "")}</pre>
+          </div>
+        </div>
+      </details>
+    </div>`;
+  }).join("");
+}
+
+function runPatchAndValidate() {
+  const diagContainer = document.getElementById("validationDiags");
+  const syntaxValEl = document.getElementById("metricSyntaxStatus");
+  const syntaxMetaEl = document.getElementById("metricSyntaxMeta");
+  const gateChipEl = document.getElementById("exportGateChip");
+  const downloadBtn = document.getElementById("downloadBtn");
+  const revalBtn = document.getElementById("revalidateBtn");
+  const copyBtn = document.getElementById("copyPatchedBtn");
+  const previewArea = document.getElementById("patchedPreviewArea");
+  const exportNotice = document.getElementById("exportNotice");
+
+  if (!appState.sourceHtml.trim()) {
+    appState.validationPassed = false;
+    if (syntaxValEl) syntaxValEl.textContent = "Pending";
+    if (syntaxMetaEl) { syntaxMetaEl.textContent = "Load source HTML first"; syntaxMetaEl.className = "metric-sub"; }
+    if (gateChipEl) { gateChipEl.textContent = "Awaiting Input"; gateChipEl.className = "status-chip chip-neutral"; }
+    if (downloadBtn) downloadBtn.disabled = true;
+    if (revalBtn) revalBtn.disabled = true;
+    if (copyBtn) copyBtn.disabled = true;
+    if (previewArea) previewArea.value = "";
+    if (exportNotice) exportNotice.classList.add("is-hidden");
+    if (diagContainer) {
+      diagContainer.innerHTML = `<div class="diag-row"><span class="diag-name">JavaScript Parser Check</span><span class="diag-detail">Waiting for source HTML &amp; manifest</span></div>`;
+    }
+    return;
+  }
+
+  const targetHtml = appState.patchedHtml || appState.sourceHtml;
+  const result = validateHtmlBundle(targetHtml);
+  appState.validationPassed = result.passed;
+  appState.diagnostics = result.diagnostics;
+
+  const missingSteps = appState.lastEvaluations.filter(e => e.checked && (e.match.status === "missing" || e.match.status === "ambiguous"));
+  const canExport = result.passed;
+
+  if (syntaxValEl) syntaxValEl.textContent = result.passed ? "Valid" : "Blocked";
+  if (syntaxMetaEl) {
+    syntaxMetaEl.textContent = result.passed ? "0 JS syntax or DOM errors" : "Fix error before downloading";
+    syntaxMetaEl.className = "metric-sub " + (result.passed ? "is-good" : "is-bad");
+  }
+  if (gateChipEl) {
+    gateChipEl.textContent = result.passed ? "Ready to Export" : "Validation Failed";
+    gateChipEl.className = "status-chip " + (result.passed ? "chip-applied" : "chip-error");
+  }
+
+  if (downloadBtn) downloadBtn.disabled = !canExport;
+  const installDeskBtn = document.getElementById("installDesktopBtn");
+  if (installDeskBtn) installDeskBtn.disabled = !canExport;
+  if (revalBtn) revalBtn.disabled = false;
+  if (copyBtn) copyBtn.disabled = !canExport;
+  if (previewArea) previewArea.value = targetHtml;
+
+  if (diagContainer) {
+    diagContainer.innerHTML = result.diagnostics.map(d => {
+      const chip = d.ok
+        ? `<span class="status-chip chip-applied">PASS</span>`
+        : `<span class="status-chip chip-error">FAIL</span>`;
+      return `<div class="diag-row">
+        <div>
+          <div class="diag-name">${escapeHtml(d.name)}</div>
+          <div class="diag-detail">${escapeHtml(d.detail)}</div>
+        </div>
+        ${chip}
+      </div>`;
+    }).join("");
+  }
+
+  if (exportNotice) {
+    exportNotice.classList.remove("is-hidden");
+    if (!result.passed) {
+      exportNotice.className = "notice-bar is-error";
+      exportNotice.textContent = "Export locked: The patched script block or HTML references failed validation. Review the FAIL diagnostic above so you never save a broken file.";
+    } else if (missingSteps.length > 0) {
+      exportNotice.className = "notice-bar is-warn";
+      exportNotice.textContent = "Syntax passed, but " + missingSteps.length + " selected patch step(s) did not match an anchor and were skipped.";
+    } else {
+      const appliedNow = appState.lastEvaluations.filter(e => e.checked && e.match.status === "ready").length;
+      exportNotice.className = "notice-bar is-good";
+      exportNotice.textContent = appliedNow > 0
+        ? "All " + appliedNow + " patch step(s) applied cleanly and passed JavaScript syntax validation. Safe to download."
+        : "File passed JavaScript syntax validation. All manifest steps are already applied or unselected.";
+    }
+  }
+}
+
+// ============================================================================
+// USER INTERACTION HANDLERS (HOISTED FUNCTIONS)
+// ============================================================================
+function handleHtmlFileSelect(input) {
+  if (!input || !input.files || !input.files[0]) return;
+  const file = input.files[0];
+  const reader = new FileReader();
+  reader.onload = function (ev) {
+    appState.sourceFileName = file.name;
+    appState.sourceHtml = String(ev.target.result || "");
+    const rawArea = document.getElementById("rawHtmlInput");
+    if (rawArea) rawArea.value = appState.sourceHtml;
+    const outInput = document.getElementById("outputFileNameInput");
+    if (outInput && file.name.endsWith(".html")) {
+      outInput.value = file.name.replace(/\.html$/i, "-patched.html");
+    }
+    evaluateAndRender();
+    persistCurrentState();
+  };
+  reader.readAsText(file);
+}
+
+function loadReferenceV10() {
+  const refHtml = hydrateEmbeddedStrings(REFERENCE_V10_HTML);
+  appState.sourceFileName = "second-life-v1.0.html";
+  appState.sourceHtml = refHtml;
+  const rawArea = document.getElementById("rawHtmlInput");
+  if (rawArea) rawArea.value = refHtml;
+  const outInput = document.getElementById("outputFileNameInput");
+  if (outInput) outInput.value = "second-life-patched.html";
+  evaluateAndRender();
+  persistCurrentState();
+}
+
+function togglePasteHtml() {
+  const wrap = document.getElementById("pasteHtmlWrap");
+  if (!wrap) return;
+  wrap.classList.toggle("is-hidden");
+  const rawArea = document.getElementById("rawHtmlInput");
+  if (rawArea && !wrap.classList.contains("is-hidden")) {
+    rawArea.value = appState.sourceHtml;
+  }
+}
+
+function handleRawHtmlEdit() {
+  const rawArea = document.getElementById("rawHtmlInput");
+  if (!rawArea) return;
+  appState.sourceHtml = rawArea.value;
+  if (!appState.sourceFileName) appState.sourceFileName = "pasted-second-life.html";
+  evaluateAndRender();
+}
+
+function loadV11Preset() {
+  appState.manifest = hydrateManifestObj(V11_MANIFEST);
+  appState.manifestRaw = JSON.stringify(appState.manifest, null, 2);
+  appState.enabledSteps = {};
+  appState.manifest.steps.forEach(s => { appState.enabledSteps[s.id] = true; });
+  const jsonInput = document.getElementById("manifestJsonInput");
+  if (jsonInput) jsonInput.value = appState.manifestRaw;
+  const notice = document.getElementById("manifestNotice");
+  if (notice) {
+    notice.className = "notice-bar is-good";
+    notice.classList.remove("is-hidden");
+    notice.textContent = "Loaded v1.1 preset: Public Library research venue, skill-based job interviews (noInterview flags), hasIllicitAccess() gating, and Smartphone Dark Web app.";
+  }
+  evaluateAndRender();
+  persistCurrentState();
+}
+
+function handleJsonFileSelect(input) {
+  if (!input || !input.files || !input.files[0]) return;
+  const file = input.files[0];
+  const reader = new FileReader();
+  reader.onload = function (ev) {
+    const raw = String(ev.target.result || "");
+    const jsonInput = document.getElementById("manifestJsonInput");
+    if (jsonInput) jsonInput.value = raw;
+    parseManifestFromRaw(raw, file.name);
+  };
+  reader.readAsText(file);
+}
+
+function toggleJsonEditor() {
+  const wrap = document.getElementById("jsonEditorWrap");
+  if (!wrap) return;
+  wrap.classList.toggle("is-hidden");
+  const jsonInput = document.getElementById("manifestJsonInput");
+  if (jsonInput && !wrap.classList.contains("is-hidden") && appState.manifestRaw) {
+    jsonInput.value = appState.manifestRaw;
+  }
+}
+
+function handleJsonEdit() {
+  const jsonInput = document.getElementById("manifestJsonInput");
+  if (!jsonInput) return;
+  parseManifestFromRaw(jsonInput.value, "Custom Edited JSON");
+}
+
+function parseManifestFromRaw(raw, label) {
+  const notice = document.getElementById("manifestNotice");
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.steps)) {
+      throw new Error("Manifest JSON must contain a 'steps' array.");
+    }
+    appState.manifest = parsed;
+    appState.manifestRaw = raw;
+    appState.enabledSteps = {};
+    parsed.steps.forEach(s => { appState.enabledSteps[s.id] = true; });
+    if (notice) {
+      notice.className = "notice-bar is-good";
+      notice.classList.remove("is-hidden");
+      notice.textContent = "Loaded manifest (" + (parsed.name || label) + ") with " + parsed.steps.length + " step(s).";
+    }
+    evaluateAndRender();
+    persistCurrentState();
+  } catch (err) {
+    if (notice) {
+      notice.className = "notice-bar is-error";
+      notice.classList.remove("is-hidden");
+      notice.textContent = "Invalid JSON Manifest: " + err.message;
+    }
+  }
+}
+
+function downloadManifestJson() {
+  const raw = appState.manifestRaw || JSON.stringify(hydrateManifestObj(V11_MANIFEST), null, 2);
+  triggerBlobDownload(raw, "application/json", "second-life-patch-manifest.json");
+}
+
+function setStepFilter(filterKey) {
+  appState.stepFilter = filterKey;
+  ["all", "ready", "applied", "issue"].forEach(k => {
+    const id = "filter" + k.charAt(0).toUpperCase() + k.slice(1) + "Btn";
+    const btn = document.getElementById(id);
+    if (btn) btn.classList.toggle("is-active", k === filterKey);
+  });
+  renderStepList(appState.lastEvaluations, appState.sourceHtml.trim().length > 0, Boolean(appState.manifest));
+}
+
+function toggleStep(stepId, isChecked) {
+  appState.enabledSteps[stepId] = isChecked;
+  evaluateAndRender();
+  persistCurrentState();
+}
+
+function toggleAllReadySteps(selectAll) {
+  if (!appState.manifest) return;
+  appState.manifest.steps.forEach(s => {
+    appState.enabledSteps[s.id] = selectAll;
+  });
+  evaluateAndRender();
+  persistCurrentState();
+}
+
+function triggerBlobDownload(content, mimeType, filename) {
+  try {
+    const blob = new Blob([content], { type: mimeType + ";charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+function downloadPatchedHtml() {
+  if (!appState.validationPassed || !appState.patchedHtml) return;
+  const outInput = document.getElementById("outputFileNameInput");
+  const filename = (outInput && outInput.value.trim()) ? outInput.value.trim() : "second-life-patched.html";
+  const ok = triggerBlobDownload(appState.patchedHtml, "text/html", filename);
+  const notice = document.getElementById("exportNotice");
+  if (notice) {
+    notice.classList.remove("is-hidden");
+    if (ok) {
+      notice.className = "notice-bar is-good";
+      notice.textContent = "Downloaded " + filename + " (" + (appState.patchedHtml.length / 1024).toFixed(1) + " KB). Open it directly in your browser to play.";
+    } else if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === "function") {
+      window.notebookAppApi.triggerFileDownload({
+        content: appState.patchedHtml,
+        contentType: "text/plain",
+        encoding: "UTF-8",
+        filename: filename.replace(/\.html$/i, ".txt")
+      });
+      notice.className = "notice-bar is-warn";
+      notice.textContent = "Exported as text fallback via host API. Rename extension back to .html if needed, or use Copy Patched HTML.";
+    }
+  }
+}
+
+function copyPatchedHtml() {
+  if (!appState.patchedHtml) return;
+  const notice = document.getElementById("exportNotice");
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    navigator.clipboard.writeText(appState.patchedHtml).then(() => {
+      if (notice) {
+        notice.className = "notice-bar is-good";
+        notice.classList.remove("is-hidden");
+        notice.textContent = "Copied complete patched HTML (" + appState.patchedHtml.length + " chars) to clipboard.";
+      }
+    }).catch(() => {
+      fallbackSelectCopy();
+    });
+  } else {
+    fallbackSelectCopy();
+  }
+}
+
+function fallbackSelectCopy() {
+  const details = document.getElementById("patchedSourceDetails");
+  const area = document.getElementById("patchedPreviewArea");
+  if (details) details.open = true;
+  if (area) {
+    area.focus();
+    area.select();
+  }
+}
+
+function resetWorkspace(btn) {
+  if (btn && btn.dataset.armed !== "true") {
+    btn.dataset.armed = "true";
+    btn.textContent = "Click again to reset";
+    setTimeout(() => {
+      if (btn) { btn.dataset.armed = "false"; btn.textContent = "Reset Workspace"; }
+    }, 3500);
+    return;
+  }
+  if (btn) { btn.dataset.armed = "false"; btn.textContent = "Reset Workspace"; }
+  appState.sourceFileName = "";
+  appState.sourceHtml = "";
+  appState.manifest = null;
+  appState.manifestRaw = "";
+  appState.enabledSteps = {};
+  appState.stepFilter = "all";
+  const rawArea = document.getElementById("rawHtmlInput");
+  if (rawArea) rawArea.value = "";
+  const jsonInput = document.getElementById("manifestJsonInput");
+  if (jsonInput) jsonInput.value = "";
+  const manNotice = document.getElementById("manifestNotice");
+  if (manNotice) manNotice.classList.add("is-hidden");
+  evaluateAndRender();
+  persistCurrentState();
+}
+
+// ============================================================================
+// DRAG & DROP + STATE PERSISTENCE (NOTEBOOK SHIM API)
+// ============================================================================
+function setupDropzone() {
+  const dz = document.getElementById("htmlDropzone");
+  if (!dz) return;
+  dz.addEventListener("dragover", function (e) {
+    e.preventDefault();
+    dz.classList.add("is-dragover");
+  });
+  dz.addEventListener("dragleave", function () {
+    dz.classList.remove("is-dragover");
+  });
+  dz.addEventListener("drop", function (e) {
+    e.preventDefault();
+    dz.classList.remove("is-dragover");
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleHtmlFileSelect({ files: e.dataTransfer.files });
+    }
+  });
+}
+
+async function persistCurrentState() {
+  if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== "function") return;
+  try {
+    const outInput = document.getElementById("outputFileNameInput");
+    const payload = {
+      sourceFileName: appState.sourceFileName,
+      sourceHtml: appState.sourceHtml.length < 140000 ? appState.sourceHtml : "",
+      manifestRaw: appState.manifestRaw.length < 60000 ? appState.manifestRaw : "",
+      enabledSteps: appState.enabledSteps,
+      outputFileName: outInput ? outInput.value : "second-life-patched.html"
+    };
+    await window.notebookAppApi.setAppState(payload);
+  } catch (err) {
+    // Ignore storage quota issues silently
+  }
+}
+
+async function initPatcherApp() {
+  setupDropzone();
+  try {
+    if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === "function") {
+      const saved = await window.notebookAppApi.getAppState();
+      if (saved && typeof saved === "object") {
+        if (saved.sourceFileName) appState.sourceFileName = saved.sourceFileName;
+        if (saved.sourceHtml) {
+          appState.sourceHtml = saved.sourceHtml;
+          const rawArea = document.getElementById("rawHtmlInput");
+          if (rawArea) rawArea.value = saved.sourceHtml;
+        }
+        if (saved.manifestRaw) {
+          try {
+            const parsed = JSON.parse(saved.manifestRaw);
+            if (parsed && Array.isArray(parsed.steps) && parsed.id !== "second-life-v1.1") {
+              appState.manifest = parsed;
+              appState.manifestRaw = saved.manifestRaw;
+              const jsonInput = document.getElementById("manifestJsonInput");
+              if (jsonInput) jsonInput.value = saved.manifestRaw;
+            }
+          } catch (e) {}
+        }
+        if (saved.enabledSteps && typeof saved.enabledSteps === "object") {
+          appState.enabledSteps = saved.enabledSteps;
+        }
+        if (saved.outputFileName) {
+          const outInput = document.getElementById("outputFileNameInput");
+          if (outInput) outInput.value = saved.outputFileName;
+        }
+      }
+    }
+  } catch (err) {
+    // Fallback to fresh start
+  }
+
+  evaluateAndRender();
+
+  if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === "function") {
+    window.notebookAppApi.notifyAppReady();
+  }
+}
+
+// ============================================================================
+// DESKTOP LAUNCHER, SEMVER CHECK & LIVE DISK UPDATER
+// ============================================================================
+function isNewerVersion(remoteVer, localVer) {
+  const r = String(remoteVer).replace(/^v/i, '').split('.').map(Number);
+  const l = String(localVer).replace(/^v/i, '').split('.').map(Number);
+  // Updates restart at v1.0 on top of the v5.x base build (e.g. v5.5 -> v1.0 -> v1.1)
+  const localIsLegacyBase = (l[0] || 0) >= 5;
+  const remoteIsNewTrack = (r[0] || 0) >= 1 && (r[0] || 0) < 5;
+  if (localIsLegacyBase && remoteIsNewTrack) return true;
+  if (!localIsLegacyBase && (r[0] || 0) >= 5) return false;
+  const len = Math.max(r.length, l.length);
+  for (let i = 0; i < len; i++) {
+    const rNum = r[i] || 0;
+    const lNum = l[i] || 0;
+    if (rNum > lNum) return true;
+    if (rNum < lNum) return false;
+  }
+  return false;
+}
+
+async function checkForUpdates(manifestUrl) {
+  const localInfo = window.DesktopAPI
+    ? await window.DesktopAPI.getInstalledVersion()
+    : { version: localStorage.getItem('sl_installed_ver') || '5.5' };
+
+  const res = await fetch(`${manifestUrl}?t=${Date.now()}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status + ' fetching manifest');
+  const manifest = await res.json();
+
+  if (isNewerVersion(manifest.version, localInfo.version)) {
+    const htmlRes = await fetch(`${manifest.htmlUrl}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!htmlRes.ok) throw new Error('HTTP ' + htmlRes.status + ' fetching updated HTML');
+    const newHtml = await htmlRes.text();
+    if (window.DesktopAPI) {
+      await window.DesktopAPI.installUpdate(newHtml, manifest.version);
+      await window.DesktopAPI.launchGame();
+    } else {
+      localStorage.setItem('sl_installed_ver', manifest.version);
+    }
+    return { updated: true, version: manifest.version };
+  }
+  return { updated: false, version: localInfo.version };
+}
+
+async function refreshLauncherStatus() {
+  const envChip = document.getElementById('desktopEnvChip');
+  const verEl = document.getElementById('installedVerLabel');
+  const launchBtn = document.getElementById('launchGameBtn');
+  const isDesk = !!window.DesktopAPI;
+  if (envChip) {
+    envChip.textContent = isDesk ? 'Electron Desktop' : 'Web Browser';
+    envChip.className = 'status-chip ' + (isDesk ? 'chip-applied' : 'chip-neutral');
+  }
+  if (launchBtn) {
+    launchBtn.disabled = !isDesk;
+    if (!isDesk) launchBtn.title = 'Available when running inside the Electron Desktop wrapper.';
+  }
+  let ver = localStorage.getItem('sl_installed_ver') || '5.5';
+  let liveNote = '';
+  if (isDesk) {
+    try {
+      const info = await window.DesktopAPI.getInstalledVersion();
+      if (info && info.version) ver = info.version;
+      liveNote = info && info.hasLiveFile ? ' (Live Patched Build)' : ' (Bundled Base)';
+    } catch (e) {}
+  }
+  if (verEl) verEl.textContent = 'Installed Version: v' + ver + liveNote;
+}
+
+async function launchInstalledGame() {
+  if (!window.DesktopAPI) return;
+  await window.DesktopAPI.launchGame();
+}
+
+async function runRemoteUpdateCheck() {
+  const urlInput = document.getElementById('remoteManifestUrlInput');
+  const notice = document.getElementById('updaterNotice');
+  const url = urlInput ? urlInput.value.trim() : '';
+  if (!url) {
+    if (notice) {
+      notice.className = 'notice-bar is-warn';
+      notice.textContent = 'Enter a remote version.json URL first.';
+    }
+    return;
+  }
+  localStorage.setItem('sl_manifest_url', url);
+  if (notice) {
+    notice.className = 'notice-bar';
+    notice.textContent = 'Checking remote manifest...';
+  }
+  try {
+    const out = await checkForUpdates(url);
+    if (notice) {
+      notice.className = out.updated ? 'notice-bar is-good' : 'notice-bar is-good';
+      notice.textContent = out.updated
+        ? 'Updated to v' + out.version + ' and installed!'
+        : 'Already up to date (v' + out.version + ').';
+    }
+    await refreshLauncherStatus();
+  } catch (err) {
+    if (notice) {
+      notice.className = 'notice-bar is-error';
+      notice.textContent = 'Update check failed: ' + err.message;
+    }
+  }
+}
+
+async function installPatchedToDesktop() {
+  if (!appState.validationPassed || !appState.patchedHtml) return;
+  const targetVerStr = (appState.manifest && appState.manifest.targetVersion) || '';
+  const afterArrow = targetVerStr.includes('->') ? targetVerStr.split('->').pop() : targetVerStr;
+  const verSource = (appState.manifest && appState.manifest.version) || afterArrow || (appState.manifest && appState.manifest.id) || '';
+  const guessed = String(verSource).match(/(\d+\.\d+(?:\.\d+)?)/);
+  const newVer = guessed ? guessed[1] : '1.0';
+  if (window.DesktopAPI) {
+    await window.DesktopAPI.installUpdate(appState.patchedHtml, newVer);
+    await refreshLauncherStatus();
+    await window.DesktopAPI.launchGame();
+  } else {
+    localStorage.setItem('sl_installed_ver', newVer);
+    downloadPatchedHtml();
+  }
+}
+
+(function restoreLauncherUrl() {
+  const savedUrl = localStorage.getItem('sl_manifest_url');
+  const urlInput = document.getElementById('remoteManifestUrlInput');
+  if (savedUrl && urlInput) urlInput.value = savedUrl;
+  refreshLauncherStatus();
+})();
+
+initPatcherApp();
+</script>
+</body>
+</html>
